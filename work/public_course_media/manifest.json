@@ -1,0 +1,644 @@
+{
+  "robot_arm": {
+    "page": "https://commons.wikimedia.org/wiki/File:Mecanum_Wheel_Robot_with_an_Arm.jpg",
+    "images": [
+      {
+        "file": "robot_arm_1.jpg",
+        "size": [
+          4000,
+          3000
+        ],
+        "frames": 1,
+        "url": "https://upload.wikimedia.org/wikipedia/commons/a/a0/Mecanum_Wheel_Robot_with_an_Arm.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
+      }
+    ],
+    "candidate_count": 2
+  },
+  "differential": {
+    "page": "https://commons.wikimedia.org/wiki/File:Differential_Drive_Kinematics_of_a_Wheeled_Mobile_Robot.svg",
+    "images": [
+      {
+        "file": "differential_1.png",
+        "size": [
+          330,
+          330
+        ],
+        "frames": 1,
+        "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Differential_Drive_Kinematics_of_a_Wheeled_Mobile_Robot.svg/330px-Differential_Drive_Kinematics_of_a_Wheeled_Mobile_Robot.svg.png?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=thumbnail&_=20220601152338"
+      }
+    ],
+    "candidate_count": 2
+  },
+  "ackermann": {
+    "page": "https://commons.wikimedia.org/wiki/File:Ackermann_steering_linkage.png",
+    "images": [
+      {
+        "file": "ackermann_1.png",
+        "size": [
+          579,
+          350
+        ],
+        "frames": 1,
+        "url": "https://upload.wikimedia.org/wikipedia/commons/c/c1/Ackermann_steering_linkage.png?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
+      }
+    ],
+    "candidate_count": 2
+  },
+  "omni": {
+    "page": "https://commons.wikimedia.org/wiki/File:Robot_omnidirectional_drive.PNG",
+    "images": [
+      {
+        "file": "omni_1.png",
+        "size": [
+          476,
+          428
+        ],
+        "frames": 1,
+        "url": "https://upload.wikimedia.org/wikipedia/commons/e/ee/Robot_omnidirectional_drive.PNG?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
+      }
+    ],
+    "candidate_count": 2
+  },
+  "spot": {
+    "page": "https://commons.wikimedia.org/wiki/File:Spot_by_Boston_Dynamics.jpg",
+    "images": [],
+    "error": "HTTPError",
+    "status": 429
+  },
+  "dc_motor_animation": {
+    "page": "https://commons.wikimedia.org/wiki/File:Animation_einer_Gleichstrommaschine.gif",
+    "images": [
+      {
+        "file": "dc_motor_animation_1.gif",
+        "size": [
+          518,
+          487
+        ],
+        "frames": 36,
+        "url": "https://upload.wikimedia.org/wikipedia/commons/b/b4/Animation_einer_Gleichstrommaschine.gif?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
+      }
+    ],
+    "candidate_count": 2
+  },
+  "gear_animation": {
+    "page": "https://commons.wikimedia.org/wiki/File:Planetary_Gear_Animation.gif",
+    "images": [
+      {
+        "file": "gear_animation_1.gif",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 120,
+        "url": "https://upload.wikimedia.org/wikipedia/commons/5/56/Planetary_Gear_Animation.gif?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original"
+      }
+    ],
+    "candidate_count": 2
+  },
+  "multimeter": {
+    "page": "https://commons.wikimedia.org/wiki/File:Multimetr.jpg",
+    "images": [],
+    "error": "HTTPError",
+    "status": 429
+  },
+  "battery": {
+    "page": "https://commons.wikimedia.org/wiki/File:Lithium_polymer_battery_(11.1_volts).jpg",
+    "images": [],
+    "error": "HTTPError",
+    "status": 429
+  },
+  "mecanum": {
+    "page": "https://www.gobilda.com/96mm-mecanum-wheel-set-70a-durometer-bearing-supported-rollers/",
+    "images": [
+      {
+        "file": "mecanum_1.jpg",
+        "size": [
+          386,
+          386
+        ],
+        "frames": 1,
+        "url": "https://cdn11.bigcommerce.com/s-x56mtydx1w/products/1445/images/7197/3213-3606-0002__85766__98186.1701993092.386.513.jpg?c=1"
+      }
+    ],
+    "candidate_count": 1
+  },
+  "tracked": {
+    "page": "https://www.pololu.com/product/1418/pictures",
+    "images": [
+      {
+        "file": "tracked_1.jpg",
+        "size": [
+          600,
+          480
+        ],
+        "frames": 1,
+        "url": "https://a.pololu-files.com/picture/0J6590.600x480.jpg?089ad6fc44b565af59f3d8f3ec7cc70a"
+      },
+      {
+        "file": "tracked_2.jpg",
+        "size": [
+          200,
+          166
+        ],
+        "frames": 1,
+        "url": "https://a.pololu-files.com/picture/0J6590.200.jpg?089ad6fc44b565af59f3d8f3ec7cc70a"
+      }
+    ],
+    "candidate_count": 40
+  },
+  "motor": {
+    "page": "https://www.pololu.com/product/2821",
+    "images": [
+      {
+        "file": "motor_1.jpg",
+        "size": [
+          600,
+          480
+        ],
+        "frames": 1,
+        "url": "https://a.pololu-files.com/picture/0J9898.600x480.jpg?f2f97dfa629f5b3040eb9b0713fcb2b9"
+      }
+    ],
+    "candidate_count": 31
+  },
+  "gear_motor": {
+    "page": "https://www.pololu.com/product/4752/pictures",
+    "images": [
+      {
+        "file": "gear_motor_1.jpg",
+        "size": [
+          600,
+          480
+        ],
+        "frames": 1,
+        "url": "https://a.pololu-files.com/picture/0J10463.600x480.jpg?8f354e3a2e384177b522b77f09ca9e3f"
+      },
+      {
+        "file": "gear_motor_2.jpg",
+        "size": [
+          200,
+          158
+        ],
+        "frames": 1,
+        "url": "https://a.pololu-files.com/picture/0J10463.200.jpg?8f354e3a2e384177b522b77f09ca9e3f"
+      }
+    ],
+    "candidate_count": 51
+  },
+  "encoder": {
+    "page": "https://www.pololu.com/picture/view/0J6851",
+    "images": [
+      {
+        "file": "encoder_1.jpg",
+        "size": [
+          1200,
+          994
+        ],
+        "frames": 1,
+        "url": "https://a.pololu-files.com/picture/0J6851.1200.jpg?27128756c444f787abac3d8b5ec20a12"
+      }
+    ],
+    "candidate_count": 2
+  },
+  "drv_reference": {
+    "page": "https://www.pololu.com/picture/view/0J3866",
+    "images": [
+      {
+        "file": "drv_reference_1.png",
+        "size": [
+          600,
+          448
+        ],
+        "frames": 1,
+        "url": "https://a.pololu-files.com/picture/0J3866.1200.png?f2293dc3ada6e4be64c6e7c99b19e087"
+      }
+    ],
+    "candidate_count": 2
+  },
+  "tb_reference": {
+    "page": "https://www.pololu.com/picture/view/0J927",
+    "images": [
+      {
+        "file": "tb_reference_1.jpg",
+        "size": [
+          600,
+          411
+        ],
+        "frames": 1,
+        "url": "https://a.pololu-files.com/picture/0J927.1200.jpg?6b93a3e17d479bf948a9d66951006ca8"
+      }
+    ],
+    "candidate_count": 2
+  },
+  "stm32": {
+    "page": "https://www.st.com/en/evaluation-tools/nucleo-f401re.html",
+    "images": [],
+    "error": "HTTPError",
+    "status": 567
+  },
+  "esp32": {
+    "page": "https://docs.espressif.com/projects/esp-dev-kits/zh_CN/latest/esp32s3/esp32-s3-devkitc-1/user_guide_v1.1.html",
+    "images": [
+      {
+        "file": "esp32_1.png",
+        "size": [
+          800,
+          695
+        ],
+        "frames": 1,
+        "url": "https://docs.espressif.com/projects/esp-dev-kits/zh_CN/latest/esp32s3/_images/esp32-s3-devkitc-1-v1.1-isometric.png"
+      },
+      {
+        "file": "esp32_2.png",
+        "size": [
+          829,
+          463
+        ],
+        "frames": 1,
+        "url": "https://docs.espressif.com/projects/esp-dev-kits/zh_CN/latest/esp32s3/_images/ESP32-S3-DevKitC-1_v2-annotated-photo.png"
+      }
+    ],
+    "candidate_count": 4
+  },
+  "ldo": {
+    "page": "https://www.electrodragon.com/product/lm1117-regulator-output-module-shield/",
+    "images": [
+      {
+        "file": "ldo_1.jpg",
+        "size": [
+          973,
+          717
+        ],
+        "frames": 1,
+        "url": "https://www.electrodragon.com/wp-content/uploads/2012/03/AMS1117-Module-02.jpg"
+      }
+    ],
+    "candidate_count": 9
+  },
+  "buck": {
+    "page": "https://www.pololu.com/picture/view/0J5850",
+    "images": [
+      {
+        "file": "buck_1.jpg",
+        "size": [
+          600,
+          515
+        ],
+        "frames": 1,
+        "url": "https://a.pololu-files.com/picture/0J5850.1200.jpg?2cd9f4c76d257d80ce84761a2bb68833"
+      }
+    ],
+    "candidate_count": 2
+  },
+  "tao_tb": {
+    "page": "https://tao.hooos.com/goods_9z2jYaVuBtOa75omdVU22bUQt6-p3j775cR6Q2gOXkIn.html",
+    "images": [
+      {
+        "file": "tao_tb_1.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/bao/uploaded/i4/2658592015/O1CN01AsSALc1Qkuuopa5G1_!!2658592015.jpg"
+      },
+      {
+        "file": "tao_tb_2.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/bao/uploaded/O1CN01JmZxU32A5fZSwAAdD_!!6000000008152-0-yinhe.jpg"
+      },
+      {
+        "file": "tao_tb_3.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/i4/2658592015/O1CN016roWtC1QkuunAaePM_!!2658592015.jpg"
+      },
+      {
+        "file": "tao_tb_4.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/i3/2658592015/O1CN01jeEUfL1QkuuoWNzHh_!!2658592015.jpg"
+      },
+      {
+        "file": "tao_tb_5.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/i4/2658592015/O1CN01eqnosZ1QkuunQgPHU_!!2658592015.jpg"
+      },
+      {
+        "file": "tao_tb_6.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/i1/2658592015/O1CN01573RXV1Qkuul3WMcv_!!2658592015.jpg"
+      }
+    ],
+    "candidate_count": 25
+  },
+  "tao_drv": {
+    "page": "https://www.taouq.com/id-awB3PkKtotMJ2rXXK6uQQ5hjty-DokRR8Ipe5MNdXZsq/",
+    "images": [],
+    "error": "HTTPError",
+    "status": 403
+  },
+  "tao_multi": {
+    "page": "https://tao.k7dj.com/goods-Kj93yd5S3toBDGA9zycmmVuJtW-vz2ooBs8Dj98yGYto.html",
+    "images": [],
+    "error": "HTTPError",
+    "status": 403
+  },
+  "tao_drv_hoo": {
+    "page": "https://tao.hooos.com/goods_846AwBKCnt9NaN2rPnugg9hbt8-DokRR8Ipe5MNdXZsq.html",
+    "images": [
+      {
+        "file": "tao_drv_hoo_1.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/bao/uploaded/i3/2696029303/O1CN01aJLjkASf52L1chua_!!2696029303.jpg"
+      },
+      {
+        "file": "tao_drv_hoo_2.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/i4/2696029303/O1CN01yRLOIBNQA5L1chua_!!2696029303.jpg"
+      },
+      {
+        "file": "tao_drv_hoo_3.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/i1/2696029303/O1CN011UUrSqtqClG1chua_!!2696029303.jpg"
+      },
+      {
+        "file": "tao_drv_hoo_4.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/i3/2696029303/O1CN01Uk8pVs2XMmI1chua_!!2696029303.jpg"
+      },
+      {
+        "file": "tao_drv_hoo_5.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/i2/2696029303/O1CN017pfnUZqs3MI1chua_!!2696029303.jpg"
+      },
+      {
+        "file": "tao_drv_hoo_6.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/bao/uploaded/i1/44390641/TB2s_R1g.dnpuFjSZPhXXbChpXa_!!44390641.jpg"
+      }
+    ],
+    "candidate_count": 23
+  },
+  "tao_l298": {
+    "page": "https://tao.hooos.com/goods_7O947mNf4t5YJJNA2junZeHMtV-ejZ00KFGRMwoMdUzo.html",
+    "images": [
+      {
+        "file": "tao_l298_1.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/bao/uploaded/i1/44390641/TB2s_R1g.dnpuFjSZPhXXbChpXa_!!44390641.jpg"
+      },
+      {
+        "file": "tao_l298_2.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/i1/44390641/TB2JcGeg04opuFjSZFLXXX8mXXa_!!44390641.jpg"
+      },
+      {
+        "file": "tao_l298_3.jpg",
+        "size": [
+          642,
+          530
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/i2/44390641/O1CN01D5bZCe1GbcYaUCDFx_!!44390641.jpg"
+      },
+      {
+        "file": "tao_l298_4.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/bao/uploaded/i3/806071655/O1CN01fbhEJZ1O622h63zzr_!!0-item_pic.jpg"
+      },
+      {
+        "file": "tao_l298_5.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/bao/uploaded/i1/3162972366/O1CN014Q6fwF1TLg877lUHI_!!3162972366.jpg"
+      },
+      {
+        "file": "tao_l298_6.jpg",
+        "size": [
+          1440,
+          1440
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/bao/uploaded/O1CN01Zg7mPSwYafJ2vH2e_!!2212720362304.jpg"
+      }
+    ],
+    "candidate_count": 22
+  },
+  "tao_l298_alt": {
+    "page": "https://tao.hooos.com/goods_561981506955.html",
+    "images": [
+      {
+        "file": "tao_l298_alt_1.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/bao/uploaded/i3/63628442/TB205sJtTqWBKNjSZFAXXanSpXa_!!63628442.jpg"
+      },
+      {
+        "file": "tao_l298_alt_2.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/bao/uploaded/O1CN01zrd7NI1SqWv0JLrMf_!!6000000002298-0-yinhe.jpg"
+      },
+      {
+        "file": "tao_l298_alt_3.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/i1/63628442/TB2g7A3tOAnBKNjSZFvXXaTKXXa_!!63628442.jpg"
+      },
+      {
+        "file": "tao_l298_alt_4.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/i4/63628442/TB2H7I3tOAnBKNjSZFvXXaTKXXa_!!63628442.jpg"
+      },
+      {
+        "file": "tao_l298_alt_5.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/i2/63628442/TB2uy3CtIj_B1NjSZFHXXaDWpXa_!!63628442.jpg"
+      },
+      {
+        "file": "tao_l298_alt_6.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://img.alicdn.com/i2/63628442/TB2PeLHo3ZC2uNjSZFnXXaxZpXa_!!63628442.jpg"
+      }
+    ],
+    "candidate_count": 26
+  },
+  "spot_direct": {
+    "page": "https://upload.wikimedia.org/wikipedia/commons/0/00/Spot_by_Boston_Dynamics.jpg",
+    "images": [],
+    "error": "HTTPError",
+    "status": 429
+  },
+  "meter_direct": {
+    "page": "https://upload.wikimedia.org/wikipedia/commons/7/70/Multimetr.jpg",
+    "images": [],
+    "error": "HTTPError",
+    "status": 429
+  },
+  "battery_direct": {
+    "page": "https://upload.wikimedia.org/wikipedia/commons/0/07/Lithium_polymer_battery_%2811.1_volts%29.jpg",
+    "images": [],
+    "error": "HTTPError",
+    "status": 429
+  },
+  "stm32_direct": {
+    "page": "https://www.st.com/bin/ecommerce/api/image.PF260000.en.feature-description-include-personalized-no-cpn-large.jpg",
+    "images": [],
+    "error": "HTTPError",
+    "status": 567
+  },
+  "stm32_vendor": {
+    "page": "https://vishaworld.com/cdn/shop/files/STM32F401RE_NUCLEO_Development_Board_1_1024x.jpg?v=1768631809",
+    "images": [
+      {
+        "file": "stm32_vendor_1.jpg",
+        "size": [
+          1024,
+          1024
+        ],
+        "frames": 1,
+        "url": "https://vishaworld.com/cdn/shop/files/STM32F401RE_NUCLEO_Development_Board_1_1024x.jpg?v=1768631809"
+      }
+    ],
+    "candidate_count": 1
+  },
+  "spot_alt": {
+    "page": "https://i.blogs.es/d540f2/spotmini1/1366_2000.jpg",
+    "images": [
+      {
+        "file": "spot_alt_1.jpg",
+        "size": [
+          1300,
+          867
+        ],
+        "frames": 1,
+        "url": "https://i.blogs.es/d540f2/spotmini1/1366_2000.jpg"
+      }
+    ],
+    "candidate_count": 1
+  },
+  "meter_alt": {
+    "page": "https://cdn.sparkfun.com/assets/learn_tutorials/1/01_Multimeter_Tutorial-01.jpg",
+    "images": [
+      {
+        "file": "meter_alt_1.jpg",
+        "size": [
+          1000,
+          1000
+        ],
+        "frames": 1,
+        "url": "https://cdn.sparkfun.com/assets/learn_tutorials/1/01_Multimeter_Tutorial-01.jpg"
+      }
+    ],
+    "candidate_count": 1
+  },
+  "battery_alt": {
+    "page": "https://www.spektrumrc.com/dw/image/v2/BFBR_PRD/on/demandware.static/-/Sites-horizon-master/default/dw6486e5ed/Images/SPM/SPMX22003S50_A0_BFAXH4WV.jpg?sh=800&sm=fit&sw=800",
+    "images": [
+      {
+        "file": "battery_alt_1.jpg",
+        "size": [
+          800,
+          800
+        ],
+        "frames": 1,
+        "url": "https://www.spektrumrc.com/dw/image/v2/BFBR_PRD/on/demandware.static/-/Sites-horizon-master/default/dw6486e5ed/Images/SPM/SPMX22003S50_A0_BFAXH4WV.jpg?sh=800&sm=fit&sw=800"
+      }
+    ],
+    "candidate_count": 1
+  },
+  "battery_vendor": {
+    "page": "https://nankinhobby.com/cdn/shop/files/SPMX223S30_A0_BNP3TTL8.jpg?v=1741306515&width=990",
+    "images": [
+      {
+        "file": "battery_vendor_1.jpg",
+        "size": [
+          990,
+          990
+        ],
+        "frames": 1,
+        "url": "https://nankinhobby.com/cdn/shop/files/SPMX223S30_A0_BNP3TTL8.jpg?v=1741306515&width=990"
+      }
+    ],
+    "candidate_count": 1
+  }
+}
