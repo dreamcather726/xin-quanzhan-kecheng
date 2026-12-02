@@ -104,6 +104,12 @@ def launch_simulation(context):
             condition=IfCondition(LaunchConfiguration('rviz')),
             output='screen',
         ),
+        Node(
+            package='mobile_manipulator_sim',
+            executable='teleop',
+            condition=IfCondition(LaunchConfiguration('teleop')),
+            output='screen',
+        ),
     ]
 
 
@@ -112,5 +118,6 @@ def generate_launch_description():
         DeclareLaunchArgument('gui', default_value='true', choices=['true', 'false']),
         DeclareLaunchArgument('rviz', default_value='false', choices=['true', 'false']),
         DeclareLaunchArgument('sensors', default_value='true', choices=['true', 'false']),
+        DeclareLaunchArgument('teleop', default_value='false', choices=['true', 'false']),
         OpaqueFunction(function=launch_simulation),
     ])

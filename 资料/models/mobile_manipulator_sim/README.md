@@ -9,15 +9,22 @@
 ```bash
 source /opt/ros/humble/setup.bash
 sudo apt install ros-humble-gazebo-ros ros-humble-gazebo-plugins ros-humble-gazebo-ros2-control \
-  ros-humble-diff-drive-controller ros-humble-joint-trajectory-controller ros-humble-joint-state-broadcaster
+  ros-humble-diff-drive-controller ros-humble-joint-trajectory-controller ros-humble-joint-state-broadcaster \
+  python3-pyqt5 python3-yaml fonts-noto-cjk
 colcon build --packages-select mobile_manipulator_description mobile_manipulator_sim
 source install/setup.bash
 export ROS_DOMAIN_ID=108 ROS_LOCALHOST_ONLY=1
 export GAZEBO_MASTER_URI=http://127.0.0.1:11608
-ros2 launch mobile_manipulator_sim bringup.launch.py rviz:=true
+ros2 launch mobile_manipulator_sim bringup.launch.py rviz:=true teleop:=true
 ```
 
-`rviz:=true` 显示 Gazebo 的关节反馈。无桌面时用 `gui:=false rviz:=false`。
+`teleop:=true` 打开上位机。`rviz:=true` 打开 RViz2。无桌面时用 `gui:=false rviz:=false teleop:=false`。
+
+## 上位机
+
+按住方向按钮或 `W/A/S/D` 控制前进、左转、倒车和右转，松开或切走窗口即停车。拖动六个滑块，点「发送目标」执行，右侧显示实际关节角度。「回零」直接执行零位轨迹，`Esc` 停车并取消上位机发出的当前轨迹。
+
+仿真已启动时，也可在配置了相同环境变量的终端运行 `ros2 run mobile_manipulator_sim teleop`。
 
 ## 试运行
 
