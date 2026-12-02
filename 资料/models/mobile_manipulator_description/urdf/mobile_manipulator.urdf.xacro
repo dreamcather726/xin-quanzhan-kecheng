@@ -534,7 +534,16 @@
     <xacro:wheel_contact link="rear_left_wheel_link" />
     <xacro:wheel_contact link="rear_right_wheel_link" />
     <xacro:wheel_contact link="front_right_wheel_link" />
-    <link name="base_drive_link" />
+    <!-- Keep the rotated chassis link in Gazebo so fixed-joint reduction cannot flip its visuals. -->
+    <link name="base_drive_link">
+      <inertial>
+        <mass value="0.01" />
+        <inertia ixx="0.000005" iyy="0.000005" izz="0.000005" ixy="0" ixz="0" iyz="0" />
+      </inertial>
+    </link>
+    <gazebo reference="base_drive_frame_joint">
+      <preserveFixedJoint>true</preserveFixedJoint>
+    </gazebo>
     <joint name="base_drive_frame_joint" type="fixed">
       <parent link="base_drive_link" />
       <child link="base_link" />
