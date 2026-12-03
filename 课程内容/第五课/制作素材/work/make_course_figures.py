@@ -215,6 +215,87 @@ def encoder(mode, phase):
     return img
 
 
+def magnetic_encoder_level(sensor_angle, disk_angle):
+    return int((sensor_angle - disk_angle) % 120 < 60)
+
+
+def magnetic_encoder_frame(direction, progress):
+    img, d = base(
+        "磁式增量编码器的 A / B 相",
+        "N 极记为 1，S 极记为 0（示意）。换向时，A、B 相跳变的先后顺序互换。",
+    )
+    center = (280, 336)
+    initial_angle = -102 if direction > 0 else 138
+    travel = direction * 240
+    disk_angle = initial_angle + travel * progress
+    sensors = ((-27, "A", BLUE, PALE_BLUE), (3, "B", GREEN, PALE_GREEN))
+    label(d, (68, 144), "多极磁盘与霍尔传感器", 26, bold=True, anchor="lm")
+    label(d, (553, 144), "同一时间轴上的 A / B 相", 26, bold=True, anchor="lm")
+    d.line((510, 136, 510, 544), fill=EDGE, width=2)
+
+    def disk_point(angle, radius):
+        a = angle * pi / 180
+        return (round(center[0] + radius * cos(a)), round(center[1] + radius * sin(a)))
+
+    cx, cy = center
+    for pole in range(6):
+        start = disk_angle + pole * 60
+        is_north = pole % 2 == 0
+        outer = [disk_point(start + degree, 152) for degree in range(61)]
+        inner = [disk_point(start + degree, 65) for degree in range(60, -1, -1)]
+        d.polygon(outer + inner, fill="#B74E40" if is_north else "#506E96")
+        d.line((disk_point(start, 65), disk_point(start, 152)), fill=WHITE, width=2)
+        label(d, disk_point(start + 30, 102), "N" if is_north else "S", 30, WHITE, True)
+    d.ellipse((cx-152, cy-152, cx+152, cy+152), outline=INK, width=3)
+    d.ellipse((cx-65, cy-65, cx+65, cy+65), fill="#D5E1E9", outline="#4C657B", width=3)
+    d.ellipse((cx-57, cy-57, cx+57, cy+57), fill="#B9CCD9", outline="#4C657B", width=3)
+    d.ellipse((cx-36, cy-36, cx+36, cy+36), fill="#738EA3", outline=INK, width=2)
+    d.line((center, disk_point(disk_angle + 21, 33)), fill=WHITE, width=4)
+    turn_arc = [disk_point(degree, 177) for degree in range(143, 222, 5)]
+    arrow(d, turn_arc if direction > 0 else turn_arc[::-1], ORANGE, 5)
+    label(d, (280, 529), "顺时针" if direction > 0 else "逆时针", 27, ORANGE, True)
+
+    x0, x1 = 604, 1118
+    cursor = round(x0 + (x1-x0) * progress)
+    for guide in range(5):
+        x = round(x0 + (x1-x0) * guide / 4)
+        d.line((x, 211, x, 488), fill=EDGE, width=1)
+        label(d, (x, 516), str(guide), 17, MUTED)
+    arrow(d, [(x0, 488), (1131, 488)], MUTED, 2)
+    label(d, (1118, 549), "时间（秒）", 18, MUTED, anchor="rm")
+    if cursor > x0:
+        d.line((cursor, 211, cursor, 488), fill="#A0B2C2", width=2)
+
+    for index, (angle, name, color, tint) in enumerate(sensors):
+        on = magnetic_encoder_level(angle, disk_angle)
+        sx, sy = disk_point(angle, 135)
+        wire_y = 258 if index == 0 else 410
+        d.line(((sx, sy), (443, sy), (461, wire_y)), fill=color, width=3)
+        d.rounded_rectangle((sx-10, sy-10, sx+10, sy+10), 3, fill=color if on else WHITE,
+                            outline=INK, width=2)
+        label(d, (476, wire_y), name, 23, color, True)
+        y0, y1 = (314, 249) if index == 0 else (460, 395)
+        label(d, (572, y1+32), name, 26, color, True)
+        d.line((x0, y0, x1, y0), fill=EDGE, width=2)
+        points = []
+        for x in range(x0, cursor + 1):
+            angle_at_x = initial_angle + travel * (x-x0) / (x1-x0)
+            y = y1 if magnetic_encoder_level(angle, angle_at_x) else y0
+            if points and points[-1][1] != y:
+                points.append((x, points[-1][1]))
+            points.append((x, y))
+        if len(points) > 1:
+            d.polygon([(x0, y0), *points, (cursor, y0)], fill=tint)
+            d.line(points, fill=color, width=5)
+        y = points[-1][1]
+        d.ellipse((cursor-5, y-5, cursor+5, y+5), fill=color, outline=WHITE, width=1)
+        label(d, (1106, y1-24), f"{name} = {on}", 19, color, True, anchor="rm")
+
+    first = "A 相先跳变" if direction > 0 else "B 相先跳变"
+    label(d, (553, 549), first, 24, BLUE if direction > 0 else GREEN, True, anchor="lm")
+    return img
+
+
 def controls():
     img, d = base("底盘控制与通信的两种架构", "两种布置都要完成指令接收、底盘控制和反馈采集。")
     for x0, heading in ((62, "单控制器"), (616, "控制与通信分工")):
@@ -355,9 +436,9 @@ def save_png(name, data):
     data.save(MEDIA / name, optimize=True)
 
 
-def save_gif(name, items):
+def save_gif(name, items, directory=MEDIA):
     palette_frames = [image.quantize(colors=80, dither=Image.Dither.NONE) for image, _ in items]
-    palette_frames[0].save(MEDIA / name, save_all=True, append_images=palette_frames[1:],
+    palette_frames[0].save(directory / name, save_all=True, append_images=palette_frames[1:],
                            duration=[duration for _, duration in items], loop=0, disposal=2, optimize=True)
 
 
@@ -440,6 +521,19 @@ def revised_p25():
         label(d, (892, y), title, 33, bold=True, anchor="lm")
     label(d, (58, 607), "录播任务  给两块板各找一遍，再记下一项换板时要查的参数", 22, MUTED, anchor="lm")
     return img
+
+
+if "--p10-magnetic" in sys.argv:
+    destination = ROOT / "P10编码器"
+    destination.mkdir(exist_ok=True)
+    frames = [
+        (magnetic_encoder_frame(direction, frame / 40),
+         900 if frame == 0 else 1300 if frame == 40 else 100)
+        for direction in (1, -1)
+        for frame in range(41)
+    ]
+    save_gif("P10_磁式增量编码器_AB相原理.gif", frames, destination)
+    raise SystemExit
 
 
 if "--revised-lessons" in sys.argv:
