@@ -2,6 +2,8 @@
 
 适用 ROS 2 Humble 和 Gazebo Classic 11。把本包与 `mobile_manipulator_description` 一起放进工作区的 `src/`。
 
+构建时会从原 CAD 网格自动生成每个机械臂连杆的仿真显示网格。
+
 ## 启动
 
 在 Ubuntu 或 WSL 的工作区根目录运行。
