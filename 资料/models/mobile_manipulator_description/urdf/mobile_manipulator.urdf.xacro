@@ -20,6 +20,15 @@
     </xacro:unless>
   </xacro:macro>
 
+  <xacro:macro name="mecanum_visual" params="tread_z roll hand">
+    <visual name="mecanum_wheel">
+      <origin xyz="0 0 ${tread_z}" rpy="${roll} 0 0" />
+      <geometry>
+        <mesh filename="$(arg mesh_root)/chassis/mecanum_${hand}.dae" />
+      </geometry>
+    </visual>
+  </xacro:macro>
+
   <xacro:macro name="wheel_collision" params="mesh tread_z">
     <collision>
       <xacro:if value="${dynamic}">
@@ -101,15 +110,7 @@
       <mass value="0.150508526568807" />
       <inertia ixx="0.000150564226350863" ixy="9.92147948799932E-22" ixz="2.93270863505606E-07" iyy="0.000150601726572232" iyz="-9.49562598787451E-21" izz="0.000117866752313857" />
     </inertial>
-    <visual>
-      <origin xyz="0 0 0" rpy="0 0 0" />
-      <geometry>
-        <mesh filename="$(arg mesh_root)/chassis/Empty_Link1.STL" />
-      </geometry>
-      <material name="">
-        <color rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
-      </material>
-    </visual>
+    <xacro:mecanum_visual tread_z="-0.0115" roll="0" hand="positive" />
     <xacro:wheel_collision mesh="Empty_Link1" tread_z="-0.0115" />
   </link>
 
@@ -126,15 +127,7 @@
       <mass value="0.150508526568807" />
       <inertia ixx="0.000150564226350863" ixy="4.64541398856475E-22" ixz="2.93270863505615E-07" iyy="0.000150601726572232" iyz="-1.08083197657979E-20" izz="0.000117866752313857" />
     </inertial>
-    <visual>
-      <origin xyz="0 0 0" rpy="0 0 0" />
-      <geometry>
-        <mesh filename="$(arg mesh_root)/chassis/Empty_Link2.STL" />
-      </geometry>
-      <material name="">
-        <color rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
-      </material>
-    </visual>
+    <xacro:mecanum_visual tread_z="-0.0115" roll="0" hand="negative" />
     <xacro:wheel_collision mesh="Empty_Link2" tread_z="-0.0115" />
   </link>
 
@@ -151,15 +144,7 @@
       <mass value="0.150508526568807" />
       <inertia ixx="0.000150564226350864" ixy="3.32801759466179E-22" ixz="-2.93270863505624E-07" iyy="0.000150601726572233" iyz="-3.60319315053231E-21" izz="0.000117866752313857" />
     </inertial>
-    <visual>
-      <origin xyz="0 0 0" rpy="0 0 0" />
-      <geometry>
-        <mesh filename="$(arg mesh_root)/chassis/Empty_Link3.STL" />
-      </geometry>
-      <material name="">
-        <color rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
-      </material>
-    </visual>
+    <xacro:mecanum_visual tread_z="0.0115" roll="${pi}" hand="positive" />
     <xacro:wheel_collision mesh="Empty_Link3" tread_z="0.0115" />
   </link>
 
@@ -176,15 +161,7 @@
       <mass value="0.150508526568807" />
       <inertia ixx="0.000150564226350864" ixy="8.49549934184428E-22" ixz="-2.93270863505618E-07" iyy="0.000150601726572233" iyz="-6.88727071362482E-21" izz="0.000117866752313857" />
     </inertial>
-    <visual>
-      <origin xyz="0 0 0" rpy="0 0 0" />
-      <geometry>
-        <mesh filename="$(arg mesh_root)/chassis/Empty_Link4.STL" />
-      </geometry>
-      <material name="">
-        <color rgba="0.792156862745098 0.819607843137255 0.933333333333333 1" />
-      </material>
-    </visual>
+    <xacro:mecanum_visual tread_z="0.0115" roll="${pi}" hand="negative" />
     <xacro:wheel_collision mesh="Empty_Link4" tread_z="0.0115" />
   </link>
 
