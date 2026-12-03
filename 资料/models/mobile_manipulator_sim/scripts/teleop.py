@@ -2,7 +2,7 @@
 """Operate the Gazebo mobile manipulator through its ROS 2 controllers."""
 
 from functools import partial
-from math import ceil, floor, isfinite
+from math import ceil, degrees, floor, isfinite
 from pathlib import Path
 import signal
 from time import monotonic
@@ -47,6 +47,11 @@ DIRECTIONS = {
 }
 FRESHNESS = 1.5
 ANGLE_SCALE = 1000
+SERVO_CENTER_DEGREES = 90.0
+
+
+def servo_angle_text(joint_position):
+    return f'{SERVO_CENTER_DEGREES + degrees(joint_position):.1f}'
 
 
 class TeleopWindow(QMainWindow):
@@ -161,21 +166,21 @@ class TeleopWindow(QMainWindow):
 
         angles = QGridLayout()
         angles.addWidget(QLabel('关节'), 0, 0)
-        angles.addWidget(QLabel('目标 / rad'), 0, 1, 1, 2)
-        angles.addWidget(QLabel('反馈 / rad'), 0, 3)
+        angles.addWidget(QLabel('目标舵机角（°）'), 0, 1, 1, 2)
+        angles.addWidget(QLabel('反馈（°）'), 0, 3)
         angles.setColumnStretch(1, 1)
         self.sliders = {}
         self.actual_labels = {}
         for row, joint in enumerate(self.joints, start=1):
             slider = QSlider(Qt.Horizontal)
             slider.setAccessibleName(JOINT_LABELS.get(joint, joint))
-            target = QLabel('0.000')
+            target = QLabel(servo_angle_text(0.0))
             actual = QLabel('—')
             for label in (target, actual):
                 label.setMinimumWidth(58)
                 label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
             slider.valueChanged.connect(lambda value, label=target: label.setText(
-                f'{value / ANGLE_SCALE:.3f}'))
+                servo_angle_text(value / ANGLE_SCALE)))
             angles.addWidget(QLabel(JOINT_LABELS.get(joint, joint)), row, 0)
             angles.addWidget(slider, row, 1)
             angles.addWidget(target, row, 2)
@@ -183,6 +188,7 @@ class TeleopWindow(QMainWindow):
             self.sliders[joint] = slider
             self.actual_labels[joint] = actual
         layout.addLayout(angles, 1)
+        layout.addWidget(QLabel('舵机中位 90°，滑块按仿真关节限位。'))
 
         actions = QHBoxLayout()
         self.sync_button = QPushButton('读取当前位置')
@@ -250,7 +256,7 @@ class TeleopWindow(QMainWindow):
             self.publish_drive()
         fresh_joints = monotonic() - self.joint_time < FRESHNESS
         for name, label in self.actual_labels.items():
-            label.setText(f'{self.feedback[name]:+.3f}' if fresh_joints else '—')
+            label.setText(servo_angle_text(self.feedback[name]) if fresh_joints else '—')
         if not arm_ready and self.targets_initialized and not self.arm_busy:
             self.targets_initialized = False
             self.arm_status.setText('连接中断，等待关节反馈')

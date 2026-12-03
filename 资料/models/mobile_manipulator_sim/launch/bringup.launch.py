@@ -1,6 +1,8 @@
 """Start the dynamic mobile manipulator in Gazebo Classic."""
 
 from pathlib import Path
+from socket import create_connection
+from urllib.parse import urlsplit
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
@@ -18,6 +20,21 @@ import xacro
 
 
 def launch_simulation(context):
+    master_uri = context.environment.get('GAZEBO_MASTER_URI') or 'http://localhost:11345'
+    master = urlsplit(master_uri)
+    if master.hostname is None or master.port is None:
+        raise RuntimeError(f'Invalid GAZEBO_MASTER_URI: {master_uri}')
+    try:
+        connection = create_connection((master.hostname, master.port), timeout=0.3)
+    except OSError:
+        pass
+    else:
+        connection.close()
+        raise RuntimeError(
+            f'Gazebo master port is already in use at {master_uri}. '
+            'Stop the existing simulation or choose another Gazebo port and ROS_DOMAIN_ID.'
+        )
+
     description_share = Path(get_package_share_directory('mobile_manipulator_description'))
     sim_share = Path(get_package_share_directory('mobile_manipulator_sim'))
     gazebo_share = Path(get_package_share_directory('gazebo_ros'))
