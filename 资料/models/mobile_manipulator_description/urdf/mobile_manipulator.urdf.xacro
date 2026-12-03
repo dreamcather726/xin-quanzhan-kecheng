@@ -8,6 +8,7 @@
   <xacro:include filename="sensors.xacro" />
 
   <xacro:property name="dynamic" value="${'$(arg dynamic_sim)' == 'true'}" />
+  <xacro:property name="arm_servo_limit" value="${pi / 2}" />
 
   <xacro:macro name="wheel_motion" params="axis_direction">
     <axis xyz="0 0 ${-1 if dynamic else axis_direction}" />
@@ -503,7 +504,7 @@
     <child link="arm_turret_link" />
     <axis xyz="0 0 1" />
     <dynamics damping="0" friction="0" />
-    <limit lower="${-0.12 if dynamic else -1.57}" upper="${0.07 if dynamic else 1.57}" effort="10" velocity="${0.5 if dynamic else 5}" />
+    <limit lower="${-arm_servo_limit}" upper="${arm_servo_limit}" effort="10" velocity="${0.5 if dynamic else 5}" />
   </joint>
 
   <joint name="arm_shoulder_pitch_joint" type="revolute">
@@ -512,7 +513,7 @@
     <child link="arm_upper_arm_link" />
     <axis xyz="0 0 1" />
     <dynamics damping="0" friction="0" />
-    <limit lower="${-0.12 if dynamic else -1.57}" upper="${0.035 if dynamic else 1.57}" effort="10" velocity="${0.5 if dynamic else 5}" />
+    <limit lower="${-arm_servo_limit}" upper="${arm_servo_limit}" effort="10" velocity="${0.5 if dynamic else 5}" />
   </joint>
 
   <joint name="arm_elbow_pitch_joint" type="revolute">
@@ -521,7 +522,7 @@
     <child link="arm_forearm_link" />
     <axis xyz="0 0 1" />
     <dynamics damping="0" friction="0" />
-    <limit lower="${-0.12 if dynamic else -1.57}" upper="${0.05 if dynamic else 1.57}" effort="10" velocity="${0.5 if dynamic else 5}" />
+    <limit lower="${-arm_servo_limit}" upper="${arm_servo_limit}" effort="10" velocity="${0.5 if dynamic else 5}" />
   </joint>
 
   <joint name="arm_wrist_pitch_joint" type="revolute">
@@ -530,7 +531,7 @@
     <child link="arm_wrist_link" />
     <axis xyz="0 0 1" />
     <dynamics damping="0" friction="0" />
-    <limit lower="${-0.12 if dynamic else -1.57}" upper="${0.05 if dynamic else 1.57}" effort="10" velocity="${0.5 if dynamic else 5}" />
+    <limit lower="${-arm_servo_limit}" upper="${arm_servo_limit}" effort="10" velocity="${0.5 if dynamic else 5}" />
   </joint>
 
   <xacro:arm_gripper_joint name="gripper_roll_joint" parent="arm_wrist_link" child="gripper_base_link"
