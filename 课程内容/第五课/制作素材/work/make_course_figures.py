@@ -554,7 +554,9 @@ if "--dc-loop" in sys.argv:
     destination.mkdir(exist_ok=True)
     frames = [(loop(False, flow_phase=0), 1400)]
     frames += [(loop(True, flow_phase=index*4), 80) for index in range(56)]
-    save_gif("直流回路_开关通断.gif", frames, destination)
+    crop = (134, 117, 1098, 581)
+    save_gif("直流回路_开关通断.gif",
+             [(image.crop(crop), duration) for image, duration in frames], destination)
     raise SystemExit
 
 
