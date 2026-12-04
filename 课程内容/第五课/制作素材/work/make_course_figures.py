@@ -316,11 +316,15 @@ def controls():
     return img
 
 
-def loop(closed, measure=False):
+def loop(closed, measure=False, flow_phase=None):
     title = "在支路上观察电压与电流" if measure else "电流要走完整回路"
     note = "电压表跨接在负载两端，电流表串接在示例支路中。" if measure else "箭头表示约定电流方向，电源负端是本示意电路的参考点。"
+    if flow_phase is not None:
+        note = "箭头表示常规电流方向，从电源正极经开关、负载回到电源负极。"
     img, d = base(title, note)
     color = ORANGE if closed else FAINT
+    if closed and flow_phase is not None:
+        color = "#D7AA83"
     d.line((266, 230, 480, 230), fill=color, width=7)
     d.line((584, 230, 939, 230, 939, 470, 266, 470), fill=color, width=7)
     d.line((266, 230, 266, 470), fill=color, width=7)
@@ -328,13 +332,30 @@ def loop(closed, measure=False):
     for x in (480, 584):
         d.ellipse((x-7, 223, x+7, 237), fill=INK)
     node(d, (183, 308, 349, 397), "直流电源", tint=PALE_ORANGE)
-    node(d, (856, 307, 1022, 397), "示例负载", tint=PALE_ORANGE if closed else BG)
+    node(d, (856, 307, 1022, 397), "示例负载" if flow_phase is None else "负载",
+         None if flow_phase is None else ("工作中" if closed else "已停止"),
+         tint=PALE_ORANGE if closed else BG)
     label(d, (363, 302), "+", 31, INK)
     label(d, (362, 414), "−", 31, INK)
-    if closed:
+    if closed and flow_phase is None:
         for pts in ([(360, 230),(429, 230)], [(640,230),(705,230)],
                     [(939,411),(939,454)], [(829,470),(758,470)], [(535,470),(482,470)]):
             arrow(d, pts, ORANGE, 7)
+    if closed and flow_phase is not None:
+        segments = [
+            ((266, 300), (266, 230)), ((266, 230), (939, 230)),
+            ((939, 230), (939, 300)), ((939, 405), (939, 470)),
+            ((939, 470), (266, 470)), ((266, 470), (266, 405)),
+        ]
+        walked = 0
+        for (x0, y0), (x1, y1) in segments:
+            length = abs(x1-x0) + abs(y1-y0)
+            ux, uy = (x1-x0)/length, (y1-y0)/length
+            for offset in range((flow_phase-walked) % 74, length, 74):
+                if 14 <= offset <= length-14:
+                    x, y = x0+ux*offset, y0+uy*offset
+                    arrow(d, [(x-13*ux, y-13*uy), (x+11*ux, y+11*uy)], ORANGE, 5)
+            walked += length
     if measure:
         for x, y, letter in ((741, 230, "A"), (761, 349, "V")):
             d.ellipse((x-25, y-25, x+25, y+25), fill=WHITE, outline=BLUE, width=3)
@@ -345,10 +366,15 @@ def loop(closed, measure=False):
             d.ellipse((933,y-6,945,y+6), fill=BLUE)
         label(d, (760, 522), "负载电压  U", 23, BLUE)
     else:
-        label(d, (532, 152), "开关闭合" if closed else "开关断开", 26, ORANGE if closed else MUTED, True)
-        d.ellipse((260, 464, 272, 476), fill=INK)
-        d.line((266, 476, 266, 505), fill=MUTED, width=2)
-        label(d, (267, 523), "0 V 参考点", 22, MUTED)
+        state = "开关闭合" if closed else "开关断开"
+        label(d, (532, 152), state, 26, ORANGE if closed else MUTED, True)
+        if flow_phase is None:
+            d.ellipse((260, 464, 272, 476), fill=INK)
+            d.line((266, 476, 266, 505), fill=MUTED, width=2)
+            label(d, (267, 523), "0 V 参考点", 22, MUTED)
+        else:
+            label(d, (600, 525), "有电流，负载工作" if closed else "回路断开，无持续电流",
+                  28, ORANGE if closed else MUTED, True)
     return img
 
 
@@ -521,6 +547,15 @@ def revised_p25():
         label(d, (892, y), title, 33, bold=True, anchor="lm")
     label(d, (58, 607), "录播任务  给两块板各找一遍，再记下一项换板时要查的参数", 22, MUTED, anchor="lm")
     return img
+
+
+if "--dc-loop" in sys.argv:
+    destination = ROOT / "直流回路"
+    destination.mkdir(exist_ok=True)
+    frames = [(loop(False, flow_phase=0), 1400)]
+    frames += [(loop(True, flow_phase=index*4), 80) for index in range(56)]
+    save_gif("直流回路_开关通断.gif", frames, destination)
+    raise SystemExit
 
 
 if "--p10-magnetic" in sys.argv:
