@@ -430,6 +430,108 @@ def architecture(phase, power_only=False):
     return img
 
 
+def power_startup(step, motion_phase=0):
+    img = Image.new("RGB", (W, H), WHITE)
+    d = ImageDraw.Draw(img)
+    orange, blue = ORANGE, BLUE
+    inactive = "#D1DCE5"
+    lamp_on = "#1B9A5B"
+
+    def route(points, enabled, color, control=False):
+        ink = color if enabled else inactive
+        arrow(d, points, ink, 5 if enabled else 3, "dash" if control else "solid")
+        if enabled and not control:
+            traveled = 0
+            for (x0, y0), (x1, y1) in zip(points, points[1:]):
+                length = abs(x1 - x0) + abs(y1 - y0)
+                for offset in range((motion_phase*7 - traveled) % 46, length, 46):
+                    if 5 < offset < length-13:
+                        x = x0 + (x1-x0)*offset/length
+                        y = y0 + (y1-y0)*offset/length
+                        d.ellipse((x-2, y-2, x+2, y+2), fill=WHITE)
+                traveled += length
+
+    def device(box, title, detail, enabled, tint):
+        x0, y0, x1, _ = box
+        node(d, box, title, detail, tint=tint if enabled else BG)
+        x, y = x1 - 15, y0 + 14
+        d.ellipse((x-5, y-5, x+5, y+5), fill=lamp_on if enabled else inactive)
+
+    label(d, (369, 104), "动力供电", 27, orange, True, anchor="lm")
+    label(d, (368, 322), "逻辑供电", 27, blue, True, anchor="lm")
+    d.line((370, 290, 840, 290), fill="#E5ECF2", width=2)
+
+    # Two power rails share one switched battery node.
+    route([(185, 330), (218, 330)], step >= 1, orange)
+    route([(291, 330), (329, 330)], step >= 1, orange)
+    route([(329, 330), (329, 194), (801, 194)], step >= 2, orange)
+    route([(329, 330), (329, 424), (385, 424)], step >= 3, blue)
+    route([(547, 424), (646, 424), (646, 369), (671, 369)], step >= 3, blue)
+    route([(646, 424), (646, 514), (671, 514)], step >= 4, blue)
+    route([(816, 514), (887, 514), (975, 514)], step >= 4, blue)
+    route([(887, 514), (887, 264)], step >= 4, blue)
+    route([(1053, 473), (1053, 309), (951, 309), (951, 264)],
+          step >= 5, GREEN, control=True)
+    route([(989, 195), (1036, 195)], step >= 6, orange)
+
+    for x, y, color, active in ((329, 330, orange, step >= 1),
+                                (646, 424, blue, step >= 3),
+                                (887, 514, blue, step >= 4)):
+        d.ellipse((x-6, y-6, x+6, y+6), fill=color if active else inactive, outline=WHITE)
+
+    label(d, (254, 276), "电源开关", 21, bold=True)
+    d.line((225, 330, 284, 330 if step >= 1 else 301),
+           fill=orange if step >= 1 else INK, width=6)
+    for x in (222, 288):
+        d.ellipse((x-5, 325, x+5, 335), fill=INK)
+    label(d, (254, 369), "闭合" if step >= 1 else "断开", 20, MUTED)
+
+    device((52, 291, 184, 372), "电池", "12 V（示例）", step >= 1, PALE_ORANGE)
+    device((386, 385, 546, 461), "DC-DC", "开关降压", step >= 3, PALE_BLUE)
+    device((673, 333, 820, 404), "5 V 电路", "稳压供电", step >= 3, PALE_BLUE)
+    device((672, 475, 815, 554), "LDO", "线性稳压", step >= 4, PALE_BLUE)
+    device((977, 474, 1151, 553), "主控芯片", "3.3 V 供电", step >= 4, PALE_BLUE)
+    d.rounded_rectangle((802, 154, 988, 263), 14,
+                        fill=PALE_ORANGE if step >= 2 else BG, outline=EDGE, width=2)
+    label(d, (895, 180), "电机驱动器", 23, bold=True)
+    label(d, (814, 211), "VM", 17, orange if step >= 2 else MUTED, True, "lm")
+    label(d, (887, 242), "VCC", 17, blue if step >= 4 else MUTED, True)
+    label(d, (951, 242), "控制", 17, GREEN if step >= 5 else MUTED, True)
+    d.ellipse((964, 164, 974, 174), fill=lamp_on if step >= 4 else inactive)
+
+    label(d, (490, 172), "电池电压直达 VM", 21, orange if step >= 2 else MUTED, anchor="lm")
+    label(d, (595, 402), "5 V", 20, blue if step >= 3 else MUTED, True)
+    label(d, (857, 492), "3.3 V", 18, blue if step >= 4 else MUTED, True)
+    label(d, (1000, 331), "启动指令", 18, GREEN if step >= 5 else MUTED)
+
+    # The highlighted mark rotates with the shaft after the run command.
+    motor_center = (1089, 195)
+    d.ellipse((1036, 142, 1142, 248), fill=PALE_ORANGE if step >= 6 else BG,
+              outline=orange if step >= 6 else EDGE, width=3)
+    d.ellipse((1058, 164, 1120, 226), fill=WHITE, outline=MUTED, width=2)
+    angle = motion_phase * pi / 8
+    tip = (motor_center[0] + 24*cos(angle), motor_center[1] + 24*sin(angle))
+    d.line((motor_center, tip), fill=orange if step >= 6 else MUTED, width=5)
+    cx, cy = motor_center
+    d.ellipse((cx-6, cy-6, cx+6, cy+6), fill=INK)
+    label(d, (1089, 270), "电机转动" if step >= 6 else "电机", 23,
+          orange if step >= 6 else INK, True)
+
+    captions = (
+        "总开关断开",
+        "闭合总开关",
+        "动力支路接到驱动器 VM",
+        "DC-DC 输出 5 V",
+        "5 V 再经 LDO 稳到 3.3 V",
+        "主控上电，发出启动指令",
+        "各路上电，电机启动",
+    )
+    label(d, (600, 603), captions[step], 29, INK, True)
+    label(d, (600, 643), "供电路径示意 · 本例驱动器 VCC 使用 3.3 V · 共地回线省略",
+          17, MUTED)
+    return img
+
+
 def precheck(step):
     img, d = base("断电状态下的上电前检查", "用模块丝印和对应型号资料核对。")
     titles = ("核对极性", "确认插接", "检查固定")
@@ -547,6 +649,17 @@ def revised_p25():
         label(d, (892, y), title, 33, bold=True, anchor="lm")
     label(d, (58, 607), "录播任务  给两块板各找一遍，再记下一项换板时要查的参数", 22, MUTED, anchor="lm")
     return img
+
+
+if "--power-startup" in sys.argv:
+    destination = ROOT / "底盘供电"
+    destination.mkdir(exist_ok=True)
+    frames = [(power_startup(0), 950)]
+    frames += [(power_startup(step, phase), 90)
+               for step, count in enumerate((8, 14, 15, 17, 12, 44), start=1)
+               for phase in range(count)]
+    save_gif("底盘两路供电与电机启动.gif", frames, destination)
+    raise SystemExit
 
 
 if "--dc-loop" in sys.argv:
