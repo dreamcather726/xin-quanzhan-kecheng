@@ -509,7 +509,7 @@ def power_startup(step, motion_phase=0):
     d.ellipse((1036, 142, 1142, 248), fill=PALE_ORANGE if step >= 6 else BG,
               outline=orange if step >= 6 else EDGE, width=3)
     d.ellipse((1058, 164, 1120, 226), fill=WHITE, outline=MUTED, width=2)
-    angle = motion_phase * pi / 8
+    angle = motion_phase * pi / 8 if step >= 6 else 0
     tip = (motor_center[0] + 24*cos(angle), motor_center[1] + 24*sin(angle))
     d.line((motor_center, tip), fill=orange if step >= 6 else MUTED, width=5)
     cx, cy = motor_center
