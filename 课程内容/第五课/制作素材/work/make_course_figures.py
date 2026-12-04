@@ -527,8 +527,6 @@ def power_startup(step, motion_phase=0):
         "各路上电，电机启动",
     )
     label(d, (600, 603), captions[step], 29, INK, True)
-    label(d, (600, 643), "供电路径示意 · 本例驱动器 VCC 使用 3.3 V · 共地回线省略",
-          17, MUTED)
     return img
 
 
