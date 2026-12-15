@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>麦克纳姆轮运动学仿真实验室 · 第八课</title>
+<title>麦克纳姆轮运动学仿真实验室 · 第七课</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--bg:#070e19;--panel:#101c2c;--line:#26364c;--soft:#9cafc7;--cyan:#46e1ef;--blue:#53a7ff;--p:#ffb358;--i:#49dfae;--d:#c499ff;--red:#ff7d86}
@@ -109,7 +109,7 @@ body.showcase .bar{min-height:62px}
 @media(max-width:740px){.brand{font-size:16px}}
 </style>
 <header><div class="wrap">
-<div class="bar"><div class="brand"><svg viewBox="0 0 32 32"><path d="M1 17h6l4-12 7 22 4-14 3 4h6" stroke-width="2.5"/></svg>麦克纳姆轮运动学仿真实验室<span class="tag">M02 / 第八课</span></div>
+<div class="bar"><div class="brand"><svg viewBox="0 0 32 32"><path d="M1 17h6l4-12 7 22 4-14 3 4h6" stroke-width="2.5"/></svg>麦克纳姆轮运动学仿真实验室<span class="tag">M02 / 第七课</span></div>
 <div class="actions" id="actions"></div></div>
 <nav id="nav" aria-label="课程模块"></nav>
 </div></header>
@@ -185,7 +185,7 @@ function enter(j){
 }
 function left(){
  let geom='<details id="geometry" '+(page===1?'open':'')+'><summary>车体尺寸与上限</summary>'+slider('r','半径 r · m',p.r,.02,.12,.005)+slider('L','半轴距 L · m',p.L,.08,.3,.01)+slider('W','半轮距 W · m',p.W,.08,.3,.01)+slider('S','上限 S · m/s',p.S,.1,.9,.01)+'</details>';
- let controls=page===5?block('选一个挑战',tabs('向右平移 15 cm,找出后轮错误,反向组合限幅,第九课 · 三个数'.split(','),'task',task,true)+btn('bench','运行五组基准','primary')+btn('benchcsv','导出基准 CSV')):
+ let controls=page===5?block('选一个挑战',tabs('向右平移 15 cm,找出后轮错误,反向组合限幅,第八课 · 三个数'.split(','),'task',task,true)+btn('bench','运行五组基准','primary')+btn('benchcsv','导出基准 CSV')):
  block('快捷动作','<div id="presets">'+cases.map(([t],j)=>btn('case:'+j,t)).join('')+'</div>')+
  block('车体指令',slider('vx','前进 vx · m/s',p.vx,-.6,.6,.01)+slider('vy','左移 vy · m/s',p.vy,-.6,.6,.01)+slider('w','转向 ω · rad/s',p.w,-2,2,.01)+geom);
  $('left').innerHTML=controls+block('观察方式',tabs(['固定场地','跟车看'],'view',+follow)+wrap(check('wheel','轮向',opts.wheel)+check('force','地面作用',opts.force)+check('body','车体',opts.body)+check('trace','轨迹',opts.trace))+
@@ -214,7 +214,7 @@ function signPad(){
 }
 function content(){
  let a=active(),u=focusId,t='';
- if(page===0)t=block('从一只轮子到四只轮子',wrap(btn('wheel:'+(3-u),'找同型对角轮')+btn('pid','回看第七课跟速曲线'))+note('点选轮子。'+cn[u]+' '+names[u]+' 与 '+cn[3-u]+' '+names[3-u]+' 同型。轮毂由电机驱动，斜滚子可被动滚动。箭头只表示方向。')+'<canvas id="piChart" width="840" height="164" style="display:none"></canvas>');
+ if(page===0)t=block('从一只轮子到四只轮子',wrap(btn('wheel:'+(3-u),'找同型对角轮')+btn('pid','回看第六课跟速曲线'))+note('点选轮子。'+cn[u]+' '+names[u]+' 与 '+cn[3-u]+' '+names[3-u]+' 同型。轮毂由电机驱动，斜滚子可被动滚动。箭头只表示方向。')+'<canvas id="piChart" width="840" height="164" style="display:none"></canvas>');
  if(page===1)t=block('车体坐标与单位',kv('轮周长 2πr',fmt(tau*p.r,3,false)+' m')+note(names[u]+'　'+fmt(a.s[u])+' × 60 ÷ (2π × '+p.r+') = '+fmt(a.rpmNow[u],1)+' r/min。车头朝右时，车体左侧在屏幕上方。用固定场地核对。'));
  if(page===2)t=block('预测四轮方向',signPad()+wrap(btn('reveal',revealed?'重新预测':'对照答案','primary')+['前进','侧移','旋转'].map((n,j)=>btn('axis:'+j,n,axes[j]?'on':'')).join(''))+(revealed?note(a.s.map((v,j)=>names[j]+' '+sgn(v)+(guess[j]==='?'?'':guess[j]===sgn(v)?' ✓':' ×')).join('　'))+table(['轮位','前进','侧移','旋转','原始 m/s'],a.terms.map((r,j)=>[names[j],...r.map(x=>fmt(x)),fmt(a.variants[0][j])])):''));
  if(page===3)t=block('三种处理方式 · 点击切换',tabs(modeNames,'mode',mode)+table(['方案','FL','FR','RL','RR','vx','vy','ω'],modeNames.map((n,j)=>[n,...a.variants[j].map(x=>fmt(x)),...a.body[j].map(x=>fmt(x,4))]))+note('轮缘和车体线速度用 m/s，角速度用 rad/s。前后轮速度和不相等时，四轮无法同时满足理想无滑动约束。截断结果仅供比较。'));
@@ -355,7 +355,7 @@ function piChart(){
   if(!(u>100&&e>0||u<0&&e<0))i+=.5*e;
   n+=.19*(1.6*clip(2*e+i,0,100)-n-(t>=50&&t<90?20:0))
  }
- line([[40,45],[808,45]],muted,1,[5,5]);line(pts,blue,3);txt('第七课 PI · 目标 80 r/min · 5 s 加载，9 s 卸载',422,20,16);
+ line([[40,45],[808,45]],muted,1,[5,5]);line(pts,blue,3);txt('第六课 PI · 目标 80 r/min · 5 s 加载，9 s 卸载',422,20,16);
  for(let j of [0,5,9,12])txt(j+' s',40+j*64,135,15,muted)
 }
 function toast(t){$('toast').textContent=t;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2500)}
@@ -380,7 +380,7 @@ function animate(t){
 function benchmarks(){
  bench=cases.slice(0,5).map(([name],j)=>{let a=calculate(parameters(j));a.q=parameters(j);a.s=a.variants[1];a.b=a.body[1];return record(a,path(a.b).at(-1),1000,name)})
 }
-function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='M02-08_'+name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='M02-07_'+name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 function exportCsv(data){
  let out=['case,source,t_ms,r_m,L_m,W_m,S_m_s,vx,vy,omega,raw_FL,raw_FR,raw_RL,raw_RR,scale,scaled_FL,scaled_FR,scaled_RL,scaled_RR,actual_FL,actual_FR,actual_RL,actual_RR,rpm_FL,rpm_FR,rpm_RL,rpm_RR,est_vx,est_vy,est_w,X_m,Y_m,theta_rad'];
  data.forEach(({label,a,end,ms})=>{let q=a.q;out.push([label,'理想仿真',ms,q.r,q.L,q.W,q.S,q.vx,q.vy,q.w,...a.variants[0],a.scale,...a.variants[1],...a.s,...a.s.map(x=>x*60/(tau*q.r)),...a.b,...end].join(','))});

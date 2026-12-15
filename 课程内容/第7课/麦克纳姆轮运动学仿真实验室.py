@@ -1,4 +1,4 @@
-"""第八课 · 独立桌面版。Python 3.10+，安装 PySide6 后运行本文件。"""
+"""第七课 · 独立桌面版。Python 3.10+，安装 PySide6 后运行本文件。"""
 
 import csv
 import math
@@ -433,7 +433,7 @@ class MecanumLab(Lab):
         if self.page == 0:
             self.row(button("选同型对角轮", lambda: self.select(3 - self.focus)))
             self.option("突出被动滚子", self.roller, lambda b: self.setting("roller", b))
-            self.row(button("回看第七课 PI", self.pi))
+            self.row(button("回看第六课 PI", self.pi))
         if self.page == 1:
             self.row(button("车头朝右 / 朝上", self.rotate))
         if self.page == 2:
@@ -465,7 +465,7 @@ class MecanumLab(Lab):
         if self.page == 5:
             self.section("独立练习")
             self.combo(
-                ["右移 15 cm", "修正后轮符号", "反向超限", "第九课的三个数"],
+                ["右移 15 cm", "修正后轮符号", "反向超限", "第八课的三个数"],
                 self.task,
                 self.set_task,
             )
@@ -946,7 +946,7 @@ class MecanumLab(Lab):
                 g.rect(center + d * 100 * limit / peak, 492, 2, 14, RED)
         if self.page == 0 and getattr(self, "show_pi", False):
             g.rect(24, 61, 400, 139, "#0f2539", 8)
-            g.text(224, 82, "第七课 PI · 目标 80 r/min · 12 s", GRAY, 16)
+            g.text(224, 82, "第六课 PI · 目标 80 r/min · 12 s", GRAY, 16)
             pts, n, i = [], 0.0, 0.0
             for j in range(121):
                 pts.append((40 + 3 * j, 186 - n))

@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>嵌入式通信与协议仿真实验室 · 第九课</title>
+<title>嵌入式通信与协议仿真实验室 · 第八课</title>
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:dark;--bg:#070e19;--panel:#101c2c;--line:#26364c;--soft:#9cafc7;--cyan:#46e1ef;--blue:#53a7ff;--p:#ffb358;--i:#49dfae;--d:#c499ff;--red:#ff7d86}
@@ -137,7 +137,7 @@ body.showcase #right{display:block}
 @media(max-width:740px){.grid,body.showcase .grid{display:flex}#ascii{grid-template-columns:repeat(4,1fr)}.split{grid-template-columns:1fr}.actions{justify-content:center}.bits{gap:3px}.bits button small{font-size:11px}.brand{font-size:16px}.actions button{padding:5px}}
 </style>
 <header><div class="wrap">
-<div class="bar"><div class="brand"><svg viewBox="0 0 32 32"><path d="M1 17h6l4-12 7 22 4-14 3 4h6" stroke-width="2.5"/></svg>嵌入式通信与协议仿真实验室<span class="tag">M02 / 第九课</span></div>
+<div class="bar"><div class="brand"><svg viewBox="0 0 32 32"><path d="M1 17h6l4-12 7 22 4-14 3 4h6" stroke-width="2.5"/></svg>嵌入式通信与协议仿真实验室<span class="tag">M02 / 第八课</span></div>
 <div class="actions" id="actions"></div></div>
 <nav id="nav" aria-label="课程模块"></nav>
 </div></header>
@@ -435,7 +435,7 @@ function payload(){
 function parser(){
  const tcp=sim.tcp;
  let edit=tcp?block('速度消息 · 小端',sel('type',['01 运动','02 停止','03 心跳','04 允许'],seqType-1)+['vx · m/s','vy · m/s','ω · rad/s'].map((x,i)=>x+input('axis'+i,axis[i])).join('')+'序号 0～255'+input('seq',sim.seq)+btn('encode','编码到发送区','on')+
- note('教学范围 |vx|、|vy| ≤ 0.6 m/s，|ω| ≤ 2 rad/s。取自第八课滑块。')):block('输入来源',sel('direction',['ESP32 → STM32','STM32 → ESP32'],direction)+btn('designer','回到组帧')+btn('loadFrame','载入当前设计')+note('双方约定 '+H(sim.head)+' / '+sim.type+'。先确认方向，反馈请用上行。'));
+ note('教学范围 |vx|、|vy| ≤ 0.6 m/s，|ω| ≤ 2 rad/s。取自第七课滑块。')):block('输入来源',sel('direction',['ESP32 → STM32','STM32 → ESP32'],direction)+btn('designer','回到组帧')+btn('loadFrame','载入当前设计')+note('双方约定 '+H(sim.head)+' / '+sim.type+'。先确认方向，反馈请用上行。'));
  set('left',edit+block('发送区 · HEX',area('draft',draft)+wrap(btn('sendNow','整帧发送','primary')+btn('enqueue','加入队列'))+wrap(btn('damage','损坏后接正常帧')+btn('pair','连发两帧'))+btn('split','拆分发送 · 下一段')));
  set('center',box(tcp?'先建立许可，再接收新运动指令':'为什么要等待完整帧',note(tcp?'连接恢复后，旧指令可能已经过期。按心跳、允许、运动的顺序建立本次会话，观察两个独立计时器。':'串口可能一次只送来半帧，也可能送来两帧。先找帧头，等足字节，再核对校验和命令。')+
  '<div id="buffer"></div>'+wrap(btn('byte','收一字节','on')+btn('next50','推进 50 ms')+btn('next350','推进 350 ms')+btn('clock500','推进 500 ms')))+
@@ -484,7 +484,7 @@ function quiz(){
  let [q,choices,hint]=questions[question];
  set('left',block('选择任务',wrap(questions.map(([n],i)=>btn('q:'+i,n,i===question?'on':'')).join(''),'list')));
  set('center',box('任务 · '+q,wrap(parts.map((x,j)=>btn('part:'+j,x)).join(''))+flow(chain.length?chain:['依次点击上方技术，拼出链路'])+wrap(btn('undo','撤回')+btn('clear','清空')+btn('judge','检查选择','primary'))+'说明选择理由，写明一项代价或限制'+area('reason',reason)+(submitted?note(esc(notice)+'<br>'+esc(hint)):''))+
- box('P35 · 追踪左移命令',flow(['电脑','Wi-Fi / TCP','ESP32','UART','STM32'])+note('方向命令 03 的 60 表示单轮目标大小，单位 r/min。第八课的左移 0.15 m/s 使用另一套三轴协议，见进阶联调。')+wrap(btn('final','测试正确帧与坏帧','on')+btn('csv','提交记录 CSV'))));
+ box('P35 · 追踪左移命令',flow(['电脑','Wi-Fi / TCP','ESP32','UART','STM32'])+note('方向命令 03 的 60 表示单轮目标大小，单位 r/min。第七课的左移 0.15 m/s 使用另一套三轴协议，见进阶联调。')+wrap(btn('final','测试正确帧与坏帧','on')+btn('csv','提交记录 CSV'))));
  set('right',block('从需求判断',note('先看硬件支持什么，再看距离、数据量和时效，最后解释为什么接受这种取舍。')+note('给出兼容性和任务匹配度的自动反馈。理由单独保留，由讲师按解释质量评阅。')))
 }
 function logCsv(){
@@ -492,7 +492,7 @@ function logCsv(){
  const protect=v=>typeof v==='string'&&/^\s*[=+@-]/.test(v)?"'"+v:v;
  let out=[['t_ms','source','direction','hex','event','reason','seq','target_rpm','state','vx_mm_s','vy_mm_s','w_mrad_s'],...data.map(r=>[r.t,r.source,r.direction,r.hex,r.event,r.reason,r.seq,r.target,r.state,...r.v])];
  let bytes=out.map(r=>r.map(x=>'"'+String(protect(x)).replaceAll('"','""')+'"').join(',')).join('\r\n');
- let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+bytes],{type:'text/csv;charset=utf-8'}));a.download='M02-09_通信实验记录.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+ let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+bytes],{type:'text/csv;charset=utf-8'}));a.download='M02-08_通信实验记录.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
 }
 function render(){
  set('nav',topics.map(([,t],j)=>btn('page:'+j,(j===6?'＋':'0'+(j+1))+'　'+t,page===j?'active':'')).join(''));

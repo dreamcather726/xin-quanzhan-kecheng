@@ -1,4 +1,4 @@
-"""第九课离线通信实验室。桌面组帧工具需要 PySide6，独立解析和自测仅依赖标准库。"""
+"""第八课离线通信实验室。桌面组帧工具需要 PySide6，独立解析和自测仅依赖标准库。"""
 
 import argparse
 import struct
@@ -124,7 +124,7 @@ def desktop():
     app = QApplication.instance() or QApplication(sys.argv[:1])
     window = QWidget()
     window.resize(940, 700)
-    window.setWindowTitle("第九课 · 嵌入式通信与协议仿真实验室")
+    window.setWindowTitle("第八课 · 嵌入式通信与协议仿真实验室")
     window.setStyleSheet("""
     QWidget{background:#091524;color:#ecf6ff;font:15px "Microsoft YaHei UI"}
     QPushButton,QSpinBox,QComboBox,QPlainTextEdit{padding:9px;border:1px solid #31516d;border-radius:6px;background:#12263c}
@@ -156,7 +156,7 @@ def desktop():
         if not page.is_file() or not QDesktopServices.openUrl(QUrl.fromLocalFile(str(page))):
             QMessageBox.information(window, "离线实验室", "请直接打开同名 HTML。")
 
-    title = QLabel("M02 / 09    串口组帧与报文复核")
+    title = QLabel("M02 / 08    串口组帧与报文复核")
     title.setObjectName("title")
     row(title, button("打开完整 HTML 实验室 ↗", launch))
     layout.addWidget(

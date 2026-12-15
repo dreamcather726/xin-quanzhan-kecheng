@@ -1,4 +1,4 @@
-"""第七课 · 独立桌面版。Python 3.10+，安装 PySide6 后运行本文件。"""
+"""第六课 · 独立桌面版。Python 3.10+，安装 PySide6 后运行本文件。"""
 
 import csv
 import math
