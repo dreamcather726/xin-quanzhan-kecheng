@@ -103,16 +103,21 @@ body.showcase .bar{min-height:62px}
 'use strict';
 // 单位统一为 ms、r/min 和占空比百分点。渲染只读采样记录。
 const $=id=>document.getElementById(id), clamp=(v,a=0,b=100)=>Math.max(a,Math.min(b,v)),f=(v,d=2)=>Number.isFinite(v)?(Math.abs(v)<.5*10**(-d)?0:v).toFixed(d):'—';
-const base={mode:'PI',r:80,u:50,kp:2,ki:5,kd:.04,dt:100,load:20,anti:true,noise:0,quant:false,delay:0,filter:0,motor:100};
+const base={mode:'PI',r:80,u:50,kp:2,ki:5,kd:.04,dt:100,load:20,anti:true,limit:false,iMin:-100,iMax:100,noise:0,quant:false,delay:0,filter:0,motor:100};
 function initial(){return {n:0,i:0,e:null,d:0,angle:0,delayLine:[]}}
 function control(c,z,e){
  const dt=c.dt/1000,p=c.mode==='开环'?0:c.kp*e,di=c.mode.includes('I')?c.ki*e*dt:0;
  const slope=z.e===null?0:(e-z.e)/dt;
  const d=c.mode==='PID'?(1-c.filter)*c.kd*slope+c.filter*z.d:0;
- const test=z.i+di,blocked=c.anti&&((p+test+d>100&&di>0)||(p+test+d<0&&di<0));
- const i=c.mode.includes('I')?(blocked?z.i:test):0;
+ // 调小限值后先约束旧积分，再判断本拍增量是否会加深输出饱和。
+ const prev=c.limit?clamp(z.i,c.iMin,c.iMax):z.i;
+ const test=prev+di, bounded=c.limit?clamp(test,c.iMin,c.iMax):test;
+ const candidate=p+bounded+d;
+ const blocked=c.anti&&((candidate>100&&di>0)||(candidate<0&&di<0));
+ const i=c.mode.includes('I')?(blocked?prev:bounded):0;
+ const limited=c.limit&&((i===c.iMax&&di>0)||(i===c.iMin&&di<0)||prev!==z.i);
  const raw=c.mode==='开环'?c.u:p+i+d;
- return {p,i,d,di,slope,raw,blocked,u:clamp(raw)};
+ return {p,i,d,di,slope,raw,blocked,limited,u:clamp(raw)};
 }
 function sample(c,z,t,L){
  const h=c.dt/1000,n=z.n;
@@ -143,7 +148,7 @@ function metrics(rows){
  rec:end>=9000&&re?(re.t-5000)/1000:null,pass:before&&ok(before),end};
 }
 let c={...base},z,rows=[],playing=false,loop=false,speed=1,acc=0,wall=0,slide=false;
-let mark=[],point=null,pin=null,zoom=false,flags={speed:true,duty:true,error:false,parts:false,raw:false},metric='band';
+let mark=[],point=null,pin=null,zoom=false,flags={speed:true,duty:true,error:false,parts:false,raw:false,integral:false},metric='band';
 const duration=12000;
 function tick(){
  let t=rows.length?rows.at(-1).t+c.dt:0;
@@ -176,10 +181,14 @@ function tune(){
  (c.mode.includes('I')?slider('ki','Ki　积分',c.ki,0,30,.1,'var(--i)'):'')+
  (c.mode==='PID'?slider('kd','Kd　微分',c.kd,0,1,.01,'var(--d)'):'')+
  slider('load','等效负载',c.load,0,80)+
- '<details id="advanced"><summary>进阶设置</summary>'+check('anti','条件积分',c.anti)+check('quant','编码器量化 · 1440 计数/圈',c.quant)+
+ '<details id="advanced"><summary>进阶设置</summary>'+check('quant','编码器量化 · 1440 计数/圈',c.quant)+
  '<label>控制周期 <select id="period">'+[10,20,25,40,50,100,125,200,250,500].map(x=>'<option '+(x===c.dt?'selected':'')+' value="'+x+'">'+x+' ms</option>').join('')+'</select></label>'+
  slider('noise','噪声幅值',c.noise,0,10,.5)+slider('delay','延迟 / 拍',c.delay,0,10)+slider('filter','D 滤波权重',c.filter,0,.95,.05)+slider('motor','响应时间 %',c.motor,30,300,5)+note('改周期会复位。噪声和量化只影响测量，蓝线显示模型轮速。')+'</details>')+
- block('曲线显示',wrap(['轮速','PWM','误差','P / I / D','限幅前'].map((x,j)=>check('flag:'+Object.keys(flags)[j],x,Object.values(flags)[j])).join(''))+btn('zoom',zoom?'查看完整时间轴':'放大 5.0–5.5 s'));
+  (c.mode.includes('I')?block('积分设置',
+   check('anti','抗积分饱和（条件积分）',c.anti)+check('limit','启用积分限幅',c.limit)+
+   (c.limit?slider('iMax','上限 · 百分点',c.iMax,0,1000,1,'var(--i)')+
+    slider('iMin','下限 · 百分点',c.iMin,-1000,0,1,'var(--i)'):'')):'')+
+ block('曲线显示',wrap(['轮速','PWM','误差','P / I / D','限幅前','积分 I'].map((x,j)=>check('flag:'+Object.keys(flags)[j],x,Object.values(flags)[j])).join(''))+btn('zoom',zoom?'查看完整时间轴':'放大 5.0–5.5 s'));
 }
 function player(){
  $('play').innerHTML=btn('play',playing?'暂停':'开始','primary',playing?'pause':'run')+btn('step','单步','','step')+btn('reset','复位','','reset')+
@@ -226,7 +235,8 @@ function nearest(a,t){if(!a.length)return null;return a[clamp(Math.round((t-a[0]
 function cursor(){return pin??point}
 function current(){return nearest(rows,cursor()??rows.at(-1)?.t)}
 function chart(x,y,w,h,name,lines,start,end,opts={}){
- const X=x+53,Y=y+46,W=w-72,H=h-79;
+ const compact=h<140;
+ const X=x+53,Y=y+(compact?30:46),W=w-72,H=h-(compact?55:79);
  const vals=lines.flatMap(l=>l.a.filter(v=>v.t>=start&&v.t<=end).map(v=>v[l.k]));
  let low=Math.min(0,...vals),high=Math.max(1,...vals,opts.max||0);
  if(end-start===500&&vals.length){
@@ -246,6 +256,7 @@ function chart(x,y,w,h,name,lines,start,end,opts={}){
    line([[lx-19,y+15],[lx,y+15]],l.col,2.5,l.dash);lx-=33
  }
  for(let v=low;v<=high+step*.01;v+=step){
+   if(v>low&&v<high&&H*step/(high-low)<15)continue;
    let py=yy(v);line([[X,py],[X+W,py]],G);txt(+v.toFixed(3),X-9,py,14,M,'right')
  }
  let n=[500,5000].includes(end-start)?5:6;
@@ -294,6 +305,7 @@ function graphs(){
  if(flags.duty||flags.raw)panels.push(['输出  /  %',[...(flags.duty?[path(a,'u',C,'PWM')]:[]),...(flags.raw?[path(a,'raw',R,'限幅前',[4,4])]:[])],{max:100}]);
  if(flags.error)panels.push(['误差  /  r/min',[path(a,'e',P,'误差')]]);
  if(flags.parts)panels.push(['分量  /  百分点',[path(a,'p',P,'P'),path(a,'i',I,'I'),path(a,'d',D,'D')]]);
+ if(flags.integral)panels.push(['积分  /  百分点',[path(a,'i',I,'I')]]);
  if(!panels.length)title('请在左侧勾选至少一条曲线');
  let h=520/panels.length;
  panels.forEach(([label,paths,opts],j)=>chart(18,10+j*h,824,h-3,label,paths,start,end,{...opts,load:true}));
@@ -312,12 +324,22 @@ function paint(canvas,theme='dark',crop=null,showWords=true,showMarks=true){
  if(!drawing&&words){ctx.save();ctx.scale(canvas.width/1920,canvas.width/1920);txt('实时调参  /  浏览器仿真',1890,1052,19,M,'right');ctx.restore()}
 }
 
+function controlStatus(v){
+ const upper=v.u>=100,lower=v.u<=0;
+ let status=kv('输出状态',upper?'上限饱和':lower?'下限饱和':'正常',upper||lower?'var(--p)':'var(--i)');
+ if(!v.c.mode.includes('I'))return status;
+ const growing=(upper&&v.i>v.oldI)||(lower&&v.i<v.oldI);
+ const [label,color]=v.blocked?['暂停累加','var(--cyan)']:v.limited&&(v.i===v.c.iMax||v.i===v.c.iMin)?[v.i===v.c.iMax?'已达上限':'已达下限','var(--p)']:
+   growing?['饱和中仍累加','#ff7d86']:['正常积分','var(--i)'];
+ return status+kv('积分状态',label,color)+kv('积分限幅',v.c.limit?v.c.iMin+' ～ '+v.c.iMax:'关闭')+
+   kv('抗积分饱和',v.c.anti?'开启':'关闭');
+}
 function readouts(){
  const v=current(),m=metrics(rows),active=cursor()!=null;
  const labels=[['rise','上升时间',m.rise,'s'],['peak','峰值',m.peak.n,''],['over','超调',m.over,'%'],['settle','调节时间',m.settle,'s'],['err','5 s 偏差',m.err,''],['min','最低轮速',m.min?.n,''],['rec','恢复时间',m.rec,'s']];
  if($('metrics'))$('metrics').innerHTML=labels.map(([k,l,val,u])=>'<button data-act="metric:'+k+'" class="'+(metric===k?'on':'')+'" style="justify-content:space-between;font-size:13px;padding:3px 8px;min-height:29px">'+l+'<span class="mono">'+(val!=null?f(val)+u:(k==='rec'&&m.end>=9000?'未恢复':m.end>=5000&&['rise','settle'].includes(k)?'未达到':'—'))+'</span></button>').join('')+
  (mark.length?'<small class="warn">参数已变，指标仅供观察</small>':'');
- return kv(active?'游标 / s':'时间 / s',f(v.t/1000))+kv('实际 / 测量',f(v.n)+' / '+f(v.y))+kv('误差',f(v.e))+kv('P',f(v.p),'var(--p)')+kv('I'+(v.blocked?' · 暂停累加':''),f(v.i),'var(--i)')+kv('D',f(v.d),'var(--d)')+kv('限幅前',f(v.raw)+'%')+kv('PWM',f(v.u)+'%','var(--cyan)')
+ return kv(active?'游标 / s':'时间 / s',f(v.t/1000))+kv('实际 / 测量',f(v.n)+' / '+f(v.y))+kv('误差',f(v.e))+kv('P',f(v.p),'var(--p)')+kv('I',f(v.i),'var(--i)')+kv('D',f(v.d),'var(--d)')+kv('限幅前',f(v.raw)+'%')+kv('PWM',f(v.u)+'%','var(--cyan)')+controlStatus(v)
 }
 function refresh(){
  paint($('screen'));
@@ -357,7 +379,7 @@ function applyChange(key){
 }
 function addMark(key){
  let t=rows.at(-1).t+c.dt;
- let label=({r:'目标',u:'PWM',load:'负载',kp:'Kp',ki:'Ki',kd:'Kd'})[key]||key;
+ let label=({r:'目标',u:'PWM',load:'负载',kp:'Kp',ki:'Ki',kd:'Kd',anti:'条件积分',limit:'积分限幅',iMax:'积分上限',iMin:'积分下限'})[key]||key;
  if(mark.length&&t-mark.at(-1).t<300&&mark.at(-1).label===label)mark.pop();
  mark.push({t,label,col:key==='加载'||key==='卸载'?'#ff7d86':'#e9a94f'})
 }
@@ -383,7 +405,15 @@ document.addEventListener('change',e=>{
  if(el.id==='period'){c.dt=+el.value;reset();player();refresh()}
  if(el.dataset.opt){
    let [k,i]=el.dataset.opt.split(':');
-   if(k==='flag'){flags[i]=el.checked;refresh()}else{c[k]=el.checked;applyChange(k)}
+   if(k==='flag'){flags[i]=el.checked;refresh()}else{
+     c[k]=el.checked;
+     if(k==='limit'){
+       const open=$('advanced').open;
+       $('left').innerHTML=tune();
+       $('advanced').open=open;
+     }
+     applyChange(k)
+   }
  }
  if(el.closest('dialog'))preview()
 });
@@ -433,8 +463,8 @@ function download(blob,name){
  let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 function csv(){
- let out=['run_id,source,t_ms,target_rpm,speed_rpm,error,p,i,d,duty_pct,load,measured_rpm,raw_pct,mode,kp,ki,kd,dt_ms,antiwindup,quant,noise,delay_steps,filter,motor_pct'];
- for(let v of rows){let q=v.c;out.push([c.mode,'浏览器仿真',v.t,v.r,v.n,v.e,v.p,v.i,v.d,v.u,v.L,v.y,v.raw,q.mode,q.kp,q.ki,q.kd,q.dt,+q.anti,+q.quant,q.noise,q.delay,q.filter,q.motor].join(','))}
+ let out=['run_id,source,t_ms,target_rpm,speed_rpm,error,p,i,d,duty_pct,load,measured_rpm,raw_pct,mode,kp,ki,kd,dt_ms,antiwindup,quant,noise,delay_steps,filter,motor_pct,i_limit_enabled,i_min,i_max,i_limited,i_blocked'];
+ for(let v of rows){let q=v.c;out.push([c.mode,'浏览器仿真',v.t,v.r,v.n,v.e,v.p,v.i,v.d,v.u,v.L,v.y,v.raw,q.mode,q.kp,q.ki,q.kd,q.dt,+q.anti,+q.quant,q.noise,q.delay,q.filter,q.motor,+q.limit,q.iMin,q.iMax,+v.limited,+v.blocked].join(','))}
  download(new Blob(['\ufeff'+out.join('\r\n')],{type:'text/csv;charset=utf-8'}),'PID_'+'实时调参'+'_'+Date.now()+'.csv')
 }
 function openExport(){
