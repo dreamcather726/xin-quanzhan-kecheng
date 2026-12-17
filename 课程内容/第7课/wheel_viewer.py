@@ -5,7 +5,7 @@ and watch how every wheel has to spin to make that motion happen.
 
   stripes moving on a wheel = it is rolling (they move the way the top of the tyre moves)
   green = spinning forward, red = spinning backward, grey = stopped
-  orange arrow = wheel being dragged sideways (slip / scrubbing)
+  purple arrow = sideways slip; orange = example traction; blue = resultant or velocity
 
 Drive with the sliders or hold keys: W/S forward/back, A/D turn, Q/E strafe,
 Space stop, R reset, M demo, P pause, V load verification example, 1-5 pick drive type.
@@ -79,11 +79,11 @@ ROBOTS = {
         drive="diff", body=("rect", 0.30, 0.23),
         wheels=[wheel("L", 0, B, "fixed"), wheel("R", 0, -B, "fixed"),
                 wheel("caster", -0.12, 0, "caster", r=0.025)],
-        eq="两轮差速底盘\n\n左轮 = (vx − Bω) / R\n右轮 = (vx + Bω) / R\n\n左右轮速差决定转向。\n无法独立横移，忽略 vy。"),
+        eq="两轮差速底盘\n\n左轮 = (vx − Bω) / R\n右轮 = (vx + Bω) / R\n\n左右轮速差决定转向。万向轮不计驱动力。\n无法独立横移，忽略 vy。"),
     "4-wheel skid steer": dict(
         drive="skid", body=("rect", 2 * A + 0.06, 2 * B - 0.07),
         wheels=four("fixed"),
-        eq="四轮滑移转向底盘\n\n左侧 = (vx − Bω) / R\n右侧 = (vx + Bω) / R\n\n橙色箭头表示转向时的侧向滑移。\n忽略横移指令 vy。"),
+        eq="四轮滑移转向底盘\n\n左侧 = (vx − Bω) / R\n右侧 = (vx + Bω) / R\n\n紫色箭头表示侧滑，不计入牵引合力。\n忽略横移指令 vy。"),
     "4-wheel mecanum": dict(
         drive="holo", body=("rect", 2 * A + 0.06, 2 * B - 0.07),
         wheels=four("mecanum", (-1, 1, 1, -1)),
@@ -97,7 +97,7 @@ ROBOTS = {
         drive="ackermann", body=("rect", 2 * A + 0.06, 2 * B - 0.07),
         wheels=[wheel("FL", A, B, "steer"), wheel("FR", A, -B, "steer"),
                 wheel("RL", -A, B, "fixed"), wheel("RR", -A, -B, "fixed")],
-        eq="阿克曼转向底盘\n\n曲率 = ω / vx （vx 非零）\n最大转向角为 35°。\n\n转向受车速限制，无法原地旋转。\n前轮按不同角度转向，忽略横移指令。"),
+        eq="阿克曼转向底盘\n\n曲率 = ω / vx （vx 非零）\n最大转向角为 35°。\n\n转向受车速限制，无法原地旋转。\n前轮按不同角度转向，忽略横移指令。\n示例按四轮驱动计算，不含轮胎侧向力。"),
 }
 
 
@@ -154,7 +154,7 @@ def make_wheel(ax, body_tf, wh):
     if wh["kind"] == "omni":
         arts.append(ax.add_line(Line2D([-L / 2, L / 2], [0, 0], transform=tf, color="black",
                                        lw=0.6, ls=":", zorder=4, animated=True)))
-    slip = FancyArrowPatch((0, 0), (0, 0), arrowstyle="-|>", mutation_scale=12, color="orange",
+    slip = FancyArrowPatch((0, 0), (0, 0), arrowstyle="-|>", mutation_scale=12, color="#863bb4",
                            lw=2, transform=tf, zorder=5, animated=True)
     ax.add_patch(slip)
     arts.append(slip)
@@ -204,14 +204,23 @@ def mecanum_model(r, a, b):
     return dict(ROBOTS[MEC], wheels=wheels, body=("rect", 2*a, max(b, 2*b - WW)))
 
 
-def resultant(wheels, signed_forces):
+def resultant(wheels, signed_forces, headings=None):
     """Signed contact forces along unit traction axes, in body coordinates."""
     vectors = []
     fx = fy = moment = 0.
-    for wh, value in zip(wheels, signed_forces):
+    if headings is None:
+        headings = [wh["last"] for wh in wheels]
+    if len(wheels) != len(signed_forces) or len(wheels) != len(headings):
+        raise ValueError("轮位、牵引力和方向数量必须一致")
+    for wh, value, heading in zip(wheels, signed_forces, headings):
         x, y = wh["pos"]
-        u = value / math.sqrt(2)
-        v = wh["s"] * u
+        if wh["kind"] == "mecanum":
+            u = value / math.sqrt(2)
+            v = wh["s"] * u
+        elif wh["kind"] == "caster":
+            u = v = 0.
+        else:
+            u, v = value * math.cos(heading), value * math.sin(heading)
         vectors.append((u, v))
         fx += u
         fy += v
@@ -287,15 +296,15 @@ def build():
     heading(.25, .96, "02   运动仿真")
     heading(.685, .96, "03   运动学分析")
     button("vectors", .393, .94, .123, "切换到速度图")
-    button("forces", .524, .94, .123, "设置四轮力")
+    button("forces", .524, .94, .123, "设置轮力")
     force_panel = fig.add_axes([.684, .531, .307, .399])
     force_panel.axis("off")
-    force_panel.text(.02, .94, "四轮牵引力  /  N", color=blue, fontsize=12)
+    force_panel.text(.02, .94, "驱动轮牵引力  /  N", color=blue, fontsize=12)
     force_panel.text(.02, .755, "正值沿正转牵引方向，负值反向。\n手动值仅用于受力分析，不驱动运动仿真。")
-    force_boxes = []
-    for i, lab in enumerate(("左前 FL", "右前 FR", "左后 RL", "右后 RR")):
+    force_boxes, force_labels = [], []
+    for i in range(4):
         x, y = .692 + .15*(i % 2), .742 - .074*(i // 2)
-        force_panel.text((x-.684)/.307, (y-.511)/.399, lab, va="center")
+        force_labels.append(force_panel.text((x-.684)/.307, (y-.511)/.399, "", va="center"))
         force_boxes.append(NumberBox(fig.add_axes([x+.065, y, .074, .043]), "", initial="1"))
     button("use_force", .692, .605, .136, "应用手动力", True)
     button("auto_force", .842, .605, .136, "恢复随动示例")
@@ -380,28 +389,39 @@ def build():
     ax.add_collection(leaders)
     force_arts = [leaders, *arrows, *tags, info, legend]
 
-    def draw_forces(wheels, rates, theta, limit):
+    def draw_forces(states, theta, limit):
+        wheels = st["driven"]
+        inputs = [states[i] for i in st["drive_indices"]]
         manual = st["forces"] is not None
-        values = st["forces"] if manual else [rate / 10 for rate in rates]
-        vectors, total, moment = resultant(wheels, values)
+        values = st["forces"] if manual else [rate / 10 for _, rate, _ in inputs]
+        vectors, total, moment = resultant(wheels, values, [h for h, _, _ in inputs])
+        total = tuple(0. if abs(v) < 1e-10 else v for v in total)
         magnitude = math.hypot(*total)
         angle = math.degrees(math.atan2(total[1], total[0])) if magnitude > 1e-10 else None
         direction = f"{angle:+.1f}°" if angle is not None else "无方向"
         if abs(moment) < 1e-10:
             moment = 0.
-        info.set_text(f"合力 {magnitude:.2f} N   相对车头 {direction}   力矩 {moment:+.2f} N·m")
+        info.set_text(f"牵引合力 {magnitude:.2f} N   相对车头 {direction}   力矩 {moment:+.2f} N·m")
         source = "手动输入" if manual else "示意 10 rad/s 对应 1 N"
-        legend.set_text(f"橙色 · 轮力    蓝色 · 合力    {source}")
+        legend.set_text(f"橙色 · 轮力    蓝色 · 合力    {source}    等比缩放")
         cs, sn = math.cos(theta), math.sin(theta)
 
         def rotate(x, y):
             return cs*x - sn*y, sn*x + cs*y
 
-        # Fit all five vectors with a single scale, preserving their relative lengths.
+        # Fit all vectors with a single scale, preserving their relative lengths.
         radius = math.hypot(*wheels[0]["pos"])
-        scale = limit / max(5., magnitude/.63, max(map(abs, values))/min(.31, .70-radius/limit))
+        # Small forces remain visible without scaling any individual wheel independently.
+        peak = max(map(abs, values))
+        scale = limit / max(2.2, magnitude/.63, peak/min(.31, .70-radius/limit))
         positions = [rotate(*wh["pos"]) for wh in wheels]
-        for arrow, (x, y), vec in zip(arrows, positions + [(0., 0.)], vectors + [total]):
+        # Reserve the last (blue) arrow for the resultant even on 2/3-wheel models.
+        count = len(wheels)
+        for i in range(len(tags)):
+            tags[i].set_visible(i < count)
+            arrows[i].set_visible(False)
+        active = arrows[:count] + [arrows[-1]]
+        for arrow, (x, y), vec in zip(active, positions + [(0., 0.)], vectors + [total]):
             u, v = rotate(*vec)
             arrow.set_visible(math.hypot(u, v) > 1e-10)
             arrow.set_positions((x, y), (x + scale*u, y + scale*v))
@@ -496,6 +516,9 @@ def build():
 
     def pick(label):
         name = list(ROBOTS)[int(label[0])-1]
+        robot = st["model"] if name == MEC else ROBOTS[name]
+        st["drive_indices"] = [i for i, wh in enumerate(robot["wheels"]) if wh["kind"] != "caster"]
+        st["driven"] = [robot["wheels"][i] for i in st["drive_indices"]]
         if name != st["name"]:
             cancel_drive()
             st["cmd"][:] = [0.]*3
@@ -504,7 +527,7 @@ def build():
             layout_fields()
             change_view(False)
             st["forces"] = None
-        robot = st["model"] if name == MEC else ROBOTS[name]
+            fill(force_boxes, [1.] * len(st["driven"]))
         limit = VIEW
         if name == MEC:
             r, a, b = st["geometry"]
@@ -512,9 +535,8 @@ def build():
         ax.set_xlim(-limit, limit)
         ax.set_ylim(-limit, limit)
         st["limit"] = limit
-        for key in ("detail", "forces", "vectors"):
-            buttons[key].ax.set_visible(name == MEC)
-            buttons[key].set_active(name == MEC)
+        buttons["detail"].ax.set_visible(name == MEC)
+        buttons["detail"].set_active(name == MEC)
         for a in st["robot_arts"] + st["bar_arts"]:
             a.remove()
         shape = robot["body"]
@@ -600,9 +622,17 @@ def build():
 
     def force_settings(opened):
         st["settings"] = opened
-        buttons["forces"].label.set_text("关闭设置" if opened else "设置四轮力")
+        buttons["forces"].label.set_text("关闭设置" if opened else "设置轮力")
         force_panel.set_visible(opened)
-        for obj in [*force_boxes, buttons["use_force"], buttons["auto_force"]]:
+        for i, (lab, box) in enumerate(zip(force_labels, force_boxes)):
+            enabled = opened and i < len(st["driven"])
+            lab.set_visible(enabled)
+            box.ax.set_visible(enabled)
+            box.set_active(enabled)
+            if enabled:
+                key = st["driven"][i]["name"]
+                lab.set_text(f"{LABELS[key]} {key}")
+        for obj in (buttons["use_force"], buttons["auto_force"]):
             obj.ax.set_visible(opened)
             obj.set_active(opened)
         ax_detail.set_visible(not opened and st["detail"])
@@ -616,7 +646,7 @@ def build():
             st["forces"] = None
         else:
             try:
-                values = tuple(float(box.text) for box in force_boxes)
+                values = tuple(float(box.text) for box in force_boxes[:len(st["driven"])])
                 if not all(math.isfinite(v) and abs(v) <= 10000 for v in values):
                     raise ValueError
             except ValueError:
@@ -868,9 +898,9 @@ def build():
         body_aff.clear().rotate(th)
         for wart, (h, om, slip), ph in zip(st["wheels"], states, st["phases"]):
             update_wheel(wart, h, ph, om, slip)
-        force_view = st["name"] == MEC and st["vectors"]
+        force_view = st["vectors"]
         if force_view:
-            draw_forces(robot["wheels"], rates, th, limit)
+            draw_forces(states, th, limit)
         vel.set_visible(not force_view and math.hypot(vwx, vwy) > 0.01)
         vel.set_positions((0, 0), (vwx * 0.8, vwy * 0.8))
         name = NAMES[list(ROBOTS).index(st["name"])]
