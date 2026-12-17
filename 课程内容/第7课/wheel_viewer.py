@@ -204,6 +204,30 @@ def mecanum_model(r, a, b):
     return dict(ROBOTS[MEC], wheels=wheels, body=("rect", 2*a, max(b, 2*b - WW)))
 
 
+RAD_PER_NEWTON = 10.0  # Illustrative mapping, not a physical motor model.
+
+
+def force_command(robot, values, geometry):
+    """Project illustrative wheel rates onto motion allowed by the chassis."""
+    rates = np.asarray(values) * RAD_PER_NEWTON
+    drive = robot["drive"]
+    if robot["wheels"][0]["kind"] == "mecanum":
+        command = forward(rates, *geometry)
+    elif drive == "holo":
+        # The three omni wheel axes are tangential and 120 degrees apart.
+        axes = [wh["heading"] for wh in robot["wheels"]]
+        vx = 2*R/3 * sum(v*math.cos(h) for v, h in zip(rates, axes))
+        vy = 2*R/3 * sum(v*math.sin(h) for v, h in zip(rates, axes))
+        command = (vx, vy, R*sum(rates)/(3*KIWI))
+    else:
+        # Left/right imbalance requests a turn. solve() constrains Ackermann steering.
+        left = R * rates[::2].mean()
+        right = R * rates[1::2].mean()
+        command = ((left + right)/2, 0., (right - left)/(2*B))
+    scale = max(1., *(abs(v)/bound for v, bound in zip(command, MAX_CMD)))
+    return [float(v/scale) if abs(v)>1e-12 else 0. for v in command], scale
+
+
 def resultant(wheels, signed_forces, headings=None):
     """Signed contact forces along unit traction axes, in body coordinates."""
     vectors = []
@@ -300,7 +324,7 @@ def build():
     force_panel = fig.add_axes([.684, .531, .307, .399])
     force_panel.axis("off")
     force_panel.text(.02, .94, "驱动轮牵引力  /  N", color=blue, fontsize=12)
-    force_panel.text(.02, .755, "正值沿正转牵引方向，负值反向。\n手动值仅用于受力分析，不驱动运动仿真。")
+    force_panel.text(.02, .755, "正值沿正转牵引方向，负值反向。\n点击应用后按等效轮速运动，自动解除暂停。")
     force_boxes, force_labels = [], []
     for i in range(4):
         x, y = .692 + .15*(i % 2), .742 - .074*(i // 2)
@@ -308,7 +332,7 @@ def build():
         force_boxes.append(NumberBox(fig.add_axes([x+.065, y, .074, .043]), "", initial="1"))
     button("use_force", .692, .605, .136, "应用手动力", True)
     button("auto_force", .842, .605, .136, "恢复随动示例")
-    force_panel.text(.02, .04, "示例假设每 10 rad/s 对应 1 N，仅用于演示。", fontsize=9)
+    force_panel.text(.02, .04, "教学映射：1 N 对应 10 rad/s，超限等比缩放。", fontsize=9)
 
     radio = RadioButtons(fig.add_axes([.015, .72, .205, .206]),
                          [f"{i}   {n}" for i, n in enumerate(NAMES, 1)], active=2,
@@ -393,7 +417,7 @@ def build():
         wheels = st["driven"]
         inputs = [states[i] for i in st["drive_indices"]]
         manual = st["forces"] is not None
-        values = st["forces"] if manual else [rate / 10 for _, rate, _ in inputs]
+        values = st["forces"] if manual else [rate / RAD_PER_NEWTON for _, rate, _ in inputs]
         vectors, total, moment = resultant(wheels, values, [h for h, _, _ in inputs])
         total = tuple(0. if abs(v) < 1e-10 else v for v in total)
         magnitude = math.hypot(*total)
@@ -641,9 +665,32 @@ def build():
             vector_mode(True)
         fig.canvas.draw_idle()
 
+    def drive_forces(values):
+        robot = st["model"] if st["name"] == MEC else ROBOTS[st["name"]]
+        command, scale = force_command(robot, values, st["geometry"])
+        st["cmd"][:] = command
+        st["forces"] = values
+        st["forward"] = False
+        layout_fields()
+        vector_mode(True)
+        if robot["drive"] == "ackermann" and not command[0] and command[2]:
+            message("阿克曼底盘无法原地转向，\n请让左右轮产生非零平均速度。")
+        elif not any(command):
+            message("轮力为零或相互抵消，车体静止。")
+        elif scale > 1 + 1e-9:
+            message(f"轮力驱动 · 速度等比缩放至 {100/scale:.2f}%")
+        else:
+            message("轮力驱动 · 1 N 对应 10 rad/s")
+
     def apply_forces(auto=False):
         if auto:
-            st["forces"] = None
+            previous = st.get("previous_drive")
+            if st["forces"] is not None and previous:
+                cancel_drive()
+                st["cmd"][:], st["forward"], st["rates"] = previous
+                layout_fields()
+            vector_mode(True)
+            message("已恢复随动示例")
         else:
             try:
                 values = tuple(float(box.text) for box in force_boxes[:len(st["driven"])])
@@ -652,9 +699,14 @@ def build():
             except ValueError:
                 message("请填入 ±10000 N 以内的有效数值", True)
                 return
-            st["forces"] = values
-        vector_mode(True)
-        message("已恢复随动示例" if auto else "手动轮力已应用 · 不改变运动")
+            previous = st.get("previous_drive")
+            if st["forces"] is None:
+                previous = (st["cmd"].copy(), st["forward"], st["rates"])
+            cancel_drive()
+            st["previous_drive"] = previous
+            if st["paused"]:
+                pause()
+            drive_forces(values)
 
     def change_view(detail):
         st["detail"] = detail
@@ -663,6 +715,10 @@ def build():
         fig.canvas.draw_idle()
 
     def cancel_drive():
+        if st["forces"] is not None:
+            st["forces"] = None
+            st.pop("previous_drive", None)
+            message("已退出手动轮力驱动")
         st.pop("sync", None)
         st["held"].clear()
         st["keyed"][:] = [False]*3
@@ -703,7 +759,10 @@ def build():
             pick(radio.value_selected)
         else:
             radio.set_active(2)
-        message(f"尺寸已应用    A + B = {a+b:g} m")
+        if st["forces"] is not None:
+            drive_forces(st["forces"])
+        else:
+            message(f"尺寸已应用    A + B = {a+b:g} m")
 
     def compute():
         direct = st["forward"]
@@ -731,7 +790,7 @@ def build():
         layout_fields()
 
     def example(_=None):
-        st["forces"] = None
+        cancel_drive()
         geometry(True)
         preset((.25, .25, 1.))
         reset()
@@ -786,7 +845,7 @@ def build():
         elif k == "v":
             example()
         elif k in DRIVE_KEYS:
-            if st["forward"]:
+            if st["forward"] or st["forces"] is not None:
                 preset((0., 0., 0.))
             if st["demo"]:
                 demo()
