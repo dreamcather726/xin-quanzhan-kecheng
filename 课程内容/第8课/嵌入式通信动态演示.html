@@ -221,6 +221,11 @@
   .device-state.error { color:var(--red); }
   .device-row .actions { display:flex; gap:5px; }
   .examples { display:flex; flex-wrap:wrap; gap:6px; margin-top:11px; }
+  #pollDevices { border-color:#478d8e; color:var(--blue); }
+  .poll-results { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:10px; }
+  .poll-results[hidden] { display:none; }
+  .poll-results small { color:var(--muted); font-size:12px; }
+  .poll-results span { padding:5px 8px; border:1px solid currentColor; border-radius:5px; font:12px Consolas,"Microsoft YaHei",monospace; }
   .info { display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; color:var(--muted); font-size:12px; padding:12px 2px 0; }
   .info strong { color:#e4e6ec; font-weight:500; }
   .mono { font:12px/1.5 Consolas,"Microsoft YaHei",monospace; color:var(--muted); }
@@ -275,7 +280,8 @@
     <section class="panel devices">
       <div class="panel-head"><h2>共享总线上的从设备</h2><button id="addDevice" class="small">＋ 添加设备</button></div>
       <div id="deviceList" class="device-list"></div>
-      <div class="examples"><button class="small" id="conflictPreset">模拟地址冲突</button><button class="small" id="missingPreset">模拟无应答</button><button class="small" id="restore">恢复默认设备</button></div>
+      <div class="examples"><button class="small" id="conflictPreset">模拟地址冲突</button><button class="small" id="missingPreset">模拟无应答</button><button class="small" id="restore">恢复默认设备</button><button class="small" id="pollDevices">轮询全部设备</button></div>
+      <div id="pollResults" class="poll-results" hidden aria-live="polite"></div>
     </section>
   </div>
   <div class="info"><span>蓝色 SDA 请求　设备识别色 SDA 应答　黄色 SCL 时钟</span><span>总线连接与教学事务模型 · 示意省略供电和上拉电阻　　<strong>空格 暂停 / 继续　→ 单步</strong></span></div>
@@ -642,6 +648,7 @@ function mountI2C(root) {
   let nextId=0, devices=[], transaction=null, running=false, paused=false, stepping=false, repeatWait=0, speed=1;
   let total=0, successes=0, received=[], previousTime=null, lastStatus="等待主机发起通信", lastError=false;
   let history=[], lastPhase=null, masterReply=null;
+  let poll=null, pollResults=[], pollCodeAddresses=null;
   function makeDevice(name,address,seed,color=DEVICE_COLORS.find(candidate=>!devices.some(device=>device.color===candidate))) {
     const memory=new Uint8Array(256);
     memory[0x75]=seed; memory[0x76]=(seed+1)&255;
@@ -691,7 +698,9 @@ function mountI2C(root) {
       const call=plan.operation==="read"
         ? "I2C_WriteRead(address, [reg], "+plan.length+");\n// 写寄存器地址 → 重复 START → 读取"
         : "data = "+literal([plan.register,...plan.data])+";\nI2C_Write(address, data, "+(plan.data.length+1)+");";
-      $("masterCode").textContent=[init,addr,reg,"","ON_SEND:",...call.split("\n").map(line=>"    "+line)].join("\n");
+      $("masterCode").textContent=pollCodeAddresses
+        ? [init,"addresses = "+literal(pollCodeAddresses)+";",reg,"","ON_POLL:","    for (address in addresses):","        I2C_WriteRead(address, [reg], "+plan.length+");","// 当前地址："+addrText(plan.address)].join("\n")
+        : [init,addr,reg,"","ON_SEND:",...call.split("\n").map(line=>"    "+line)].join("\n");
       $("slaveCodeTitle").textContent=plan.matches.length===1 ? plan.matches[0].name+" · 地址 "+addrText(plan.address) : "从设备 · 地址匹配";
       $("slaveCodeTitle").style.color=plan.matches.length===1?plan.matches[0].color:plan.matches.length>1?RED:"";
       if(plan.matches.length===0) {
@@ -718,13 +727,13 @@ function mountI2C(root) {
       row.style.setProperty("--device-color",device.color);
       const name=document.createElement("strong");name.textContent=device.name;
       const field=document.createElement("input");field.type="text";field.value=device.address;field.id="address-"+device.id;field.setAttribute("aria-label",device.name+" 地址");field.disabled=running;
-      field.addEventListener("input",()=>{device.address=field.value;device.state="等待寻址";device.indicator="idle";renderDeviceStatus();updateCode();});
+      field.addEventListener("input",()=>{device.address=field.value;device.state="等待寻址";device.indicator="idle";pollCodeAddresses=null;renderDeviceStatus();updateCode();});
       const status=document.createElement("span");status.id="state-"+device.id;status.className="device-state";status.textContent=device.state;
       const actions=document.createElement("div");actions.className="actions";
       const select=document.createElement("button");select.className="small";select.textContent="选择";select.disabled=running;
-      select.addEventListener("click",()=>{$("target").value=device.address;updateCode();});
+      select.addEventListener("click",()=>{$("target").value=device.address;pollCodeAddresses=null;updateCode();});
       const remove=document.createElement("button");remove.className="small danger";remove.textContent="移除";remove.disabled=running;
-      remove.addEventListener("click",()=>{devices=devices.filter(item=>item!==device);renderDevices();updateCode();updateControls();});
+      remove.addEventListener("click",()=>{devices=devices.filter(item=>item!==device);pollCodeAddresses=null;renderDevices();updateCode();updateControls();});
       actions.append(select,remove);row.append(name,field,status,actions);list.append(row);
     }
     if(!devices.length){const hint=document.createElement("p");hint.className="mono";hint.textContent="总线上没有从设备。发送地址可以观察 NACK。";list.append(hint);}
@@ -752,18 +761,37 @@ function mountI2C(root) {
     });
     source.append(" · "+masterReply.value);
   }
+  function showPollResults(){
+    const panel=$("pollResults");
+    panel.hidden=!poll&&!pollResults.length;
+    panel.replaceChildren();
+    if(panel.hidden)return;
+    const caption=document.createElement("small");
+    caption.textContent=poll
+      ?"第 "+poll.round+" 轮 · "+(poll.index+1)+"/"+poll.addresses.length
+      :"本轮轮询结果";
+    panel.append(caption);
+    for(const result of pollResults){
+      const item=document.createElement("span");
+      item.style.color=result.color;
+      item.textContent=result.name+" "+addrText(result.address)+" · "+result.value;
+      panel.append(item);
+    }
+  }
   function updateControls(){
     for(const id of ["frequency","target","operation","register","readLength","payload","conflictPreset","missingPreset","restore"]) $(id).disabled=running;
     $("addDevice").disabled=running||devices.length>=4;
+    $("pollDevices").disabled=running||!devices.length;
     $("send").disabled=running;
     $("pause").disabled=!running;
     $("pause").textContent=paused?"继续":"暂停";
-    $("step").disabled=!transaction||(stepping&&!paused);
+    $("step").disabled=(!transaction&&!(poll&&running))||(stepping&&!paused);
     $("repeat").disabled=running&&!$("repeat").checked;
     $("configuration").textContent=Number($("frequency").value)/1000+" kHz · 7 位地址";
     $("summary").textContent="事务 "+total+" · 成功 "+successes;
     $("received").textContent=hex(received)||"—";
     showMasterReply();
+    showPollResults();
     $("readSetting").style.display=$("operation").value==="read"?"":"none";
     $("writeSetting").style.display=$("operation").value==="write"?"":"none";
   }
@@ -815,12 +843,41 @@ function mountI2C(root) {
     if(running)return;
     try{
       const plan=inputPlan();
+      if(!poll){pollResults=[];pollCodeAddresses=null;}
       devices.forEach(device=>{device.state="等待寻址";device.indicator="idle";});
       history=[];received=[];lastPhase=null;masterReply=null;
       transaction={plan,phases:buildPhases(plan),index:0,age:0};
       running=true;paused=false;total++;
       renderDevices();updateControls();updatePhaseStatus();updateCode();
-    }catch(error){message(error.message,true);}
+    }catch(error){poll=null;running=false;message(error.message,true);updateControls();}
+  }
+  function startPoll(){
+    if(running||!devices.length)return;
+    try{
+      const addresses=[...new Set(devices.map(device=>parseHexValue(device.address,0x08,0x77,device.name+" 地址")))];
+      $("operation").value="read";
+      $("target").value=addrText(addresses[0]);
+      inputPlan();
+      poll={addresses,index:0,round:1};
+      pollCodeAddresses=addresses.slice();
+      pollResults=[];
+      start();
+    }catch(error){message(error.message,true);updateControls();updateCode();}
+  }
+  function finishPoll(){
+    const successCount=pollResults.filter(result=>result.valid).length;
+    message("轮询完成 · "+successCount+"/"+pollResults.length+" 个地址读取成功",successCount!==pollResults.length);
+    poll=null;running=false;paused=false;stepping=false;
+    renderDevices();updateControls();updateCode();
+  }
+  function startNextTransaction(){
+    if(poll){
+      if(poll.index+1<poll.addresses.length)poll.index++;
+      else if($("repeat").checked){poll.index=0;poll.round++;pollResults=[];}
+      else{finishPoll();return;}
+      $("target").value=addrText(poll.addresses[poll.index]);
+    }
+    running=false;start();
   }
   function completePhase(){
     const stopAfterPhase=stepping;
@@ -864,7 +921,17 @@ function mountI2C(root) {
       else if(count===0)message("通信结束 · 地址无应答",true);
       else message("通信结束 · 地址冲突（多个设备 ACK，教学演示中止）",true);
       transaction=null;
-      if($("repeat").checked){repeatWait=650;}
+      if(poll){
+        pollResults.push({
+          address:plan.address,
+          name:plan.matches.map(device=>device.name).join("/")||"未找到设备",
+          color:count===1?plan.matches[0].color:RED,
+          value:count===1?hex(received):count===0?"NACK":"地址冲突",
+          valid:count===1
+        });
+        if(poll.index+1<poll.addresses.length||$("repeat").checked)repeatWait=650;
+        else finishPoll();
+      }else if($("repeat").checked){repeatWait=650;}
       else{running=false;paused=false;renderDevices();}
       updateControls();showSteps();updateCode();
     }else updatePhaseStatus();
@@ -872,7 +939,7 @@ function mountI2C(root) {
       paused=true;
       $("status").textContent=transaction
         ?"已暂停 · 下一步 "+transaction.phases[transaction.index].label
-        :"当前事务结束 · 已暂停连续发送";
+        :(poll?"当前设备读取结束 · 已暂停轮询":"当前事务结束 · 已暂停连续发送");
       $("status").dataset.error=String(current.error||current.collision||lastError);
       updateControls();showSteps();
     }
@@ -888,11 +955,13 @@ function mountI2C(root) {
       }
     }else if(running){
       repeatWait-=milliseconds;
-      if(repeatWait<=0){running=false;start();}
+      if(repeatWait<=0)startNextTransaction();
     }
   }
   function step(){
-    if(!transaction||(stepping&&!paused))return;
+    if(stepping&&!paused)return;
+    if(!transaction&&poll&&running)startNextTransaction();
+    if(!transaction)return;
     stepping=true;paused=false;
     updatePhaseStatus();
     updateControls();
@@ -905,7 +974,7 @@ function mountI2C(root) {
     updateControls();showSteps();
   }
   function reset(){
-    transaction=null;running=false;paused=false;stepping=false;repeatWait=0;received=[];history=[];lastPhase=null;masterReply=null;total=successes=0;
+    transaction=null;running=false;paused=false;stepping=false;repeatWait=0;received=[];history=[];lastPhase=null;masterReply=null;poll=null;pollResults=[];pollCodeAddresses=null;total=successes=0;
     $("repeat").checked=false;
     devices.forEach(device=>{device.state="等待寻址";device.indicator="idle";});
     message("等待主机发起通信");renderDevices();updateControls();updateCode();showSteps();
@@ -1042,15 +1111,20 @@ function mountI2C(root) {
     draw();animationFrame=requestAnimationFrame(animate);
   }
   for(const id of ["frequency","target","register","operation","readLength","payload"]){
-    $(id).addEventListener("input",()=>{updateControls();updateCode();});
-    $(id).addEventListener("change",()=>{updateControls();updateCode();});
+    $(id).addEventListener("input",()=>{pollCodeAddresses=null;updateControls();updateCode();});
+    $(id).addEventListener("change",()=>{pollCodeAddresses=null;updateControls();updateCode();});
   }
   $("send").addEventListener("click",start);
+  $("pollDevices").addEventListener("click",startPoll);
   $("pause").addEventListener("click",togglePause);
   $("step").addEventListener("click",step);
   $("reset").addEventListener("click",reset);
   $("repeat").addEventListener("change",()=>{
-    if(!$("repeat").checked&&running&&!transaction){running=false;paused=false;renderDevices();updateControls();}
+    if(!$("repeat").checked&&running&&!transaction){
+      if(poll){
+        if(poll.index+1===poll.addresses.length)finishPoll();
+      }else{running=false;paused=false;renderDevices();updateControls();}
+    }
   });
   $("speed").addEventListener("input",()=>{speed=Number($("speed").value);$("speedValue").textContent=speed+"×";});
   $("showCode").addEventListener("change",()=>{
@@ -1058,10 +1132,10 @@ function mountI2C(root) {
   });
   $("addDevice").addEventListener("click",()=>{
     if(devices.length>=4||running)return;
-    const address=chooseFreeAddress();devices.push(makeDevice("从设备 "+(nextId+1),address,address));renderDevices();updateCode();updateControls();
+    const address=chooseFreeAddress();devices.push(makeDevice("从设备 "+(nextId+1),address,address));pollCodeAddresses=null;renderDevices();updateCode();updateControls();
   });
   $("restore").addEventListener("click",()=>{defaults();$("target").value="0x68";reset();});
-  $("missingPreset").addEventListener("click",()=>{$("target").value=addrText(chooseFreeAddress());updateCode();message("已选择不存在的地址，点击发送事务观察 NACK");});
+  $("missingPreset").addEventListener("click",()=>{$("target").value=addrText(chooseFreeAddress());pollCodeAddresses=null;updateCode();message("已选择不存在的地址，点击发送事务观察 NACK");});
   $("conflictPreset").addEventListener("click",()=>{
     if(devices.length<2)defaults();
     devices[1].address=devices[0].address;$("target").value=devices[0].address;
