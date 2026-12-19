@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I²C 总线通信 · 动态演示</title>
+<style>
+  :root { color-scheme:dark; --bg:#101012; --panel:#18191c; --edge:#414247; --text:#f2f4f6; --muted:#a5a8b0; --blue:#37ebff; --green:#baff59; --clock:#ffce66; --red:#ff717c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 "Microsoft YaHei","Segoe UI",sans-serif; }
+  main { max-width:1600px; margin:auto; padding:24px clamp(14px,3vw,48px) 25px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:18px; }
+  h1 { margin:0; font-size:clamp(23px,2.1vw,32px); font-weight:700; letter-spacing:-.4px; }
+  h2,h3,p { margin:0; }
+  .subtitle { color:var(--muted); margin:4px 0 0; font-size:13px; }
+  .header-actions,.row { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+  button,input,select { font:inherit; }
+  button { cursor:pointer; padding:10px 15px; border:1px solid var(--edge); border-radius:7px; color:var(--text); background:#25262a; white-space:nowrap; }
+  button:hover:not(:disabled) { background:#36383f; border-color:#737781; }
+  button:focus-visible,input:focus-visible,select:focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
+  button:disabled,input:disabled,select:disabled { opacity:.48; cursor:default; }
+  button.primary { background:#e9edf0; color:#151518; border-color:#e9edf0; font-weight:700; }
+  button.primary:hover:not(:disabled) { background:white; }
+  button.small { padding:5px 9px; font-size:12px; }
+  button.danger { color:var(--red); }
+  .stage { border:1px solid #38393e; border-radius:12px; overflow:hidden; background:#0d0e10; }
+  .stage-top { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:11px 18px; border-bottom:1px solid #292a2f; color:var(--muted); font-size:13px; }
+  #status { color:var(--text); font-weight:600; }
+  #status[data-error="true"] { color:var(--red); }
+  .visual-layout.with-code { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr); align-items:center; }
+  canvas { width:100%; height:auto; display:block; aspect-ratio:1400/500; }
+  .code-panel { min-width:0; padding:12px; border-left:1px solid #38393e; background:#141518; align-self:stretch; }
+  .code-panel[hidden] { display:none; }
+  .code-panel h2 { font-size:14px; margin:0 0 7px; color:var(--muted); }
+  .code-card { border:1px solid #373a3f; border-radius:7px; padding:9px 11px; background:#101114; }
+  .code-card + .code-card { margin-top:9px; }
+  .code-card h3 { margin:0 0 6px; color:var(--blue); font-size:14px; }
+  .code-card + .code-card h3 { color:var(--green); }
+  .code-card pre { margin:0; color:#e4e6ec; font:clamp(11px,.94vw,14px)/1.35 Consolas,"Microsoft YaHei",monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .code-help { margin:7px 0 0; color:var(--muted); font-size:11px; }
+  .toolbar { padding:13px 15px; display:flex; align-items:center; flex-wrap:wrap; gap:9px; border-top:1px solid #292a2f; background:#16171a; }
+  .toolbar label { display:flex; align-items:center; gap:8px; color:#b8bbc3; white-space:nowrap; font-size:13px; }
+  .speed { margin-left:auto; }
+  input[type="range"] { width:125px; accent-color:var(--blue); cursor:pointer; }
+  input[type="checkbox"] { accent-color:var(--blue); width:17px; height:17px; cursor:pointer; }
+  .panels { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1.25fr); gap:14px; margin-top:14px; }
+  .panel { padding:17px; background:var(--panel); border:1px solid var(--edge); border-radius:10px; min-width:0; }
+  .panel-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .panel h2 { font-size:17px; display:flex; align-items:center; gap:9px; }
+  .panel h2:before { content:""; width:9px; height:9px; border-radius:50%; background:var(--blue); box-shadow:0 0 12px var(--blue); }
+  .devices h2:before { background:var(--green); box-shadow:0 0 12px var(--green); }
+  .form { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .form label { display:grid; gap:4px; color:var(--muted); font-size:12px; min-width:0; }
+  .form .wide { grid-column:1/-1; }
+  select,input[type="text"],input[type="number"] { width:100%; min-width:0; border:1px solid #46474d; background:#101114; color:var(--text); border-radius:6px; padding:8px 10px; font:14px Consolas,"Microsoft YaHei",monospace; }
+  .receive { background:#101114; border:1px solid #34353a; border-radius:6px; min-height:53px; padding:8px 10px; margin-top:12px; }
+  .receive small { color:var(--muted); display:block; font-size:12px; }
+  .receive output { color:var(--green); font:16px/1.6 Consolas,"Microsoft YaHei",monospace; overflow-wrap:anywhere; }
+  .device-list { display:grid; gap:7px; }
+  .device-row { display:grid; grid-template-columns:minmax(60px,.9fr) 98px minmax(80px,1.25fr) auto; align-items:center; gap:8px; padding:7px 9px; border-radius:7px; background:#101114; border:1px solid #34353a; }
+  .device-row strong { overflow:hidden; text-overflow:ellipsis; font-size:13px; }
+  .device-row input { padding:5px 7px; font-size:13px; }
+  .device-state { font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
+  .device-state.selected { color:var(--green); }
+  .device-state.error { color:var(--red); }
+  .device-row .actions { display:flex; gap:5px; }
+  .examples { display:flex; flex-wrap:wrap; gap:6px; margin-top:11px; }
+  .info { display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; color:var(--muted); font-size:12px; padding:12px 2px 0; }
+  .info strong { color:#e4e6ec; font-weight:500; }
+  .mono { font:12px/1.5 Consolas,"Microsoft YaHei",monospace; color:var(--muted); }
+  .log { display:flex; align-items:center; flex-wrap:wrap; gap:6px; min-height:41px; padding:7px 15px; border-top:1px solid #292a2f; }
+  .log span { font:12px/1.5 Consolas,"Microsoft YaHei",monospace; border:1px solid #3b3d42; border-radius:4px; padding:3px 6px; color:var(--muted); }
+  .log span.current { color:var(--blue); border-color:var(--blue); }
+  .log span.error { color:var(--red); border-color:#a44b56; }
+  @media(max-width:850px) { main { padding:12px; } .panels { grid-template-columns:1fr; } .speed { margin-left:0; } .stage-top { padding:8px 10px; } .toolbar { padding:10px; } .visual-layout.with-code { grid-template-columns:1fr; } .code-panel { border-left:0; border-top:1px solid #38393e; } .code-card pre { font-size:13px; } }
+  @media(min-width:851px) and (max-height:900px) { canvas { max-width:calc((100vh - 410px) * 2.8); margin:auto; } main { padding-top:14px; } }
+  @media(max-width:480px) { header { align-items:flex-start; } .stage-top { flex-wrap:wrap; } .panel { padding:12px; } button { padding:8px 10px; } .device-row { grid-template-columns:minmax(0,1fr) 82px; } .device-row .actions { justify-content:flex-end; } }
+  :fullscreen { background:var(--bg); overflow:auto; }
+  :fullscreen main { max-width:1800px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>I²C 总线通信</h1><p class="subtitle">同步串行通信　/　双线共享总线　/　地址寻址</p></div>
+    <button id="fullscreen">全屏演示</button>
+  </header>
+  <section class="stage" aria-label="I²C 共享总线动态示意图">
+    <div class="stage-top"><span id="status" role="status" aria-live="polite">等待主机发起通信</span><span id="configuration">400 kHz · 7 位地址</span></div>
+    <div class="visual-layout" id="visualLayout">
+      <canvas id="diagram" width="1400" height="500" aria-label="MCU A 与多个 I2C 从设备共用 SDA、SCL 总线">主机通过 SDA 和 SCL 连接不同地址的设备。</canvas>
+      <aside class="code-panel" id="codePanel" hidden>
+        <h2>I²C 通用伪代码</h2>
+        <div class="code-card"><h3>MCU A · 主机</h3><pre id="masterCode"></pre></div>
+        <div class="code-card"><h3 id="slaveCodeTitle">从设备 · 地址匹配</h3><pre id="slaveCode"></pre></div>
+        <p class="code-help">地址使用 7 位格式。示例寄存器为教学模拟，真实设备按其手册定义读写行为。</p>
+      </aside>
+    </div>
+    <div id="steps" class="log" aria-label="总线事务过程"><span>等待 START</span></div>
+    <div class="toolbar">
+      <button id="send" class="primary">发送事务</button>
+      <button id="pause" disabled>暂停</button>
+      <button id="step" disabled>单步</button>
+      <button id="reset">清空 / 复位</button>
+      <label><input id="repeat" type="checkbox">连续发送</label>
+      <label><input id="showCode" type="checkbox" aria-controls="codePanel">显示伪代码</label>
+      <label class="speed">演示速度 <input id="speed" type="range" min="0.25" max="3" step="0.25" value="1"><output id="speedValue">1×</output></label>
+    </div>
+  </section>
+  <div class="panels">
+    <section class="panel">
+      <div class="panel-head"><h2>MCU A · 主机</h2><span class="mono" id="summary">事务 0 · 成功 0</span></div>
+      <div class="form">
+        <label>通信频率 <select id="frequency"><option value="100000">100 kHz</option><option value="400000" selected>400 kHz</option></select></label>
+        <label>目标地址（7 位 HEX）<input id="target" type="text" value="0x68" aria-label="目标地址"></label>
+        <label>操作 <select id="operation"><option value="read" selected>读取寄存器</option><option value="write">写入寄存器</option></select></label>
+        <label>起始寄存器（HEX）<input id="register" type="text" value="0x75" aria-label="寄存器地址"></label>
+        <label class="wide" id="readSetting">读取字节数 <input id="readLength" type="number" min="1" max="8" value="1"></label>
+        <label class="wide" id="writeSetting" style="display:none">写入数据（HEX）<input id="payload" type="text" value="3C" spellcheck="false"></label>
+      </div>
+      <div class="receive"><small>主机接收缓冲区 · HEX</small><output id="received">—</output></div>
+    </section>
+    <section class="panel devices">
+      <div class="panel-head"><h2>共享总线上的从设备</h2><button id="addDevice" class="small">＋ 添加设备</button></div>
+      <div id="deviceList" class="device-list"></div>
+      <div class="examples"><button class="small" id="conflictPreset">模拟地址冲突</button><button class="small" id="missingPreset">模拟无应答</button><button class="small" id="restore">恢复默认设备</button></div>
+    </section>
+  </div>
+  <div class="info"><span>蓝色 SDA 请求　绿色 SDA 应答　黄色 SCL 时钟</span><span>总线连接与教学事务模型 · 示意省略供电和上拉电阻　　<strong>空格 暂停 / 继续　→ 单步</strong></span></div>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const canvas = $("diagram");
+const ctx = canvas.getContext("2d");
+const WIDTH=1400, HEIGHT=500;
+const BLUE="#37ebff", GREEN="#baff59", YELLOW="#ffce66", RED="#ff717c";
+const hexByte = value => value.toString(16).padStart(2,"0").toUpperCase();
+const hex = values => values.map(hexByte).join(" ");
+const addrText = value => "0x"+hexByte(value);
+let nextId=0, devices=[], transaction=null, running=false, paused=false, repeatWait=0, speed=1;
+let total=0, successes=0, received=[], previousTime=null, lastStatus="等待主机发起通信", lastError=false;
+let history=[], lastPhase=null;
+function makeDevice(name,address,seed) {
+  const memory=new Uint8Array(256);
+  memory[0x75]=seed; memory[0x76]=(seed+1)&255;
+  return {id:nextId++,name,address:addrText(address),memory,state:"等待寻址",indicator:"idle"};
+}
+function defaults() {
+  devices=[makeDevice("IMU",0x68,0x68),makeDevice("OLED",0x3C,0x3C),makeDevice("气压计",0x76,0x76)];
+}
+function parseHexValue(value,min,max,label) {
+  const text=String(value).trim();
+  if (!/^(?:0x)?[0-9a-f]{1,2}$/i.test(text)) throw new Error(label+"需要两位以内的十六进制数");
+  const result=parseInt(text.replace(/^0x/i,""),16);
+  if(result<min||result>max) throw new Error(label+"范围为 "+addrText(min)+"～"+addrText(max));
+  return result;
+}
+function parseData(value) {
+  const text=value.replace(/\s+/g,"");
+  if(!/^(?:[\da-fA-F]{2}){1,8}$/.test(text)) throw new Error("写入数据需要 1～8 个完整 HEX 字节");
+  return text.match(/../g).map(item=>parseInt(item,16));
+}
+function inputPlan() {
+  const address=parseHexValue($("target").value,0x08,0x77,"目标地址");
+  const register=parseHexValue($("register").value,0,255,"寄存器");
+  const operation=$("operation").value;
+  const frequency=Number($("frequency").value);
+  const length=Number($("readLength").value);
+  if(operation==="read"&&(!Number.isInteger(length)||length<1||length>8)) throw new Error("读取字节数需要 1～8");
+  const data=operation==="write"?parseData($("payload").value):[];
+  const matches=devices.filter(device=>parseHexValue(device.address,0x08,0x77,device.name+" 地址")===address);
+  return {address,register,operation,frequency,length,data,matches};
+}
+function chooseFreeAddress() {
+  const occupied=new Set(devices.map(device=>{try{return parseHexValue(device.address,0x08,0x77,"地址");}catch{return -1;}}));
+  for(let address=0x08;address<=0x77;address++) if(!occupied.has(address)) return address;
+}
+function message(text,error=false) {
+  lastStatus=text;lastError=error;
+  $("status").textContent=text;$("status").dataset.error=String(error);
+}
+function literal(values) {return "["+values.map(value=>addrText(value)).join(", ")+"]";}
+function updateCode() {
+  try {
+    const plan=inputPlan();
+    const init="I2C_Init("+plan.frequency+");";
+    const addr="address = "+addrText(plan.address)+";";
+    const reg="reg = "+addrText(plan.register)+";";
+    const call=plan.operation==="read"
+      ? "I2C_WriteRead(address, [reg], "+plan.length+");\n// 写寄存器地址 → 重复 START → 读取"
+      : "data = "+literal([plan.register,...plan.data])+";\nI2C_Write(address, data, "+(plan.data.length+1)+");";
+    $("masterCode").textContent=[init,addr,reg,"","ON_SEND:",...call.split("\n").map(line=>"    "+line)].join("\n");
+    $("slaveCodeTitle").textContent=plan.matches.length===1 ? plan.matches[0].name+" · 地址 "+addrText(plan.address) : "从设备 · 地址匹配";
+    if(plan.matches.length===0) {
+      $("slaveCode").textContent="// 没有地址匹配 "+addrText(plan.address)+" 的设备\n// 地址阶段返回 NACK";
+    }else if(plan.matches.length>1){
+      $("slaveCode").textContent="// 多个设备具有地址 "+addrText(plan.address)+"\n// 它们可能同时应答，无法独立寻址。";
+    }else{
+      const device=plan.matches[0];
+      const contents=Array.from({length:plan.operation==="read"?plan.length:plan.data.length},(_,i)=>device.memory[(plan.register+i)&255]);
+      $("slaveCode").textContent="I2C_Device_Init("+addrText(plan.address)+");\nON_ADDRESS_MATCH:\n    ACK();\nON_"+(plan.operation==="read"?"READ":"WRITE")+":\n    "+(plan.operation==="read"?"I2C_Send("+literal(contents)+");":"Write_Registers("+addrText(plan.register)+", "+literal(plan.data)+");");
+    }
+  }catch(error){
+    $("masterCode").textContent="// "+error.message;
+    $("slaveCode").textContent="// 等待有效通信参数";
+  }
+}
+function renderDevices(){
+  const list=$("deviceList");
+  list.replaceChildren();
+  for(const device of devices){
+    const row=document.createElement("div");row.className="device-row";
+    const name=document.createElement("strong");name.textContent=device.name;
+    const field=document.createElement("input");field.type="text";field.value=device.address;field.id="address-"+device.id;field.setAttribute("aria-label",device.name+" 地址");field.disabled=running;
+    field.addEventListener("input",()=>{device.address=field.value;device.state="等待寻址";device.indicator="idle";renderDeviceStatus();updateCode();});
+    const status=document.createElement("span");status.id="state-"+device.id;status.className="device-state";status.textContent=device.state;
+    const actions=document.createElement("div");actions.className="actions";
+    const select=document.createElement("button");select.className="small";select.textContent="选择";select.disabled=running;
+    select.addEventListener("click",()=>{$("target").value=device.address;updateCode();});
+    const remove=document.createElement("button");remove.className="small danger";remove.textContent="移除";remove.disabled=running;
+    remove.addEventListener("click",()=>{devices=devices.filter(item=>item!==device);renderDevices();updateCode();updateControls();});
+    actions.append(select,remove);row.append(name,field,status,actions);list.append(row);
+  }
+  if(!devices.length){const hint=document.createElement("p");hint.className="mono";hint.textContent="总线上没有从设备。发送地址可以观察 NACK。";list.append(hint);}
+  renderDeviceStatus();
+}
+function renderDeviceStatus(){
+  for(const device of devices){
+    const element=$("state-"+device.id);
+    if(!element)continue;
+    element.textContent=device.state;element.className="device-state "+device.indicator;
+  }
+}
+function updateControls(){
+  for(const id of ["frequency","target","operation","register","readLength","payload","conflictPreset","missingPreset","restore"]) $(id).disabled=running;
+  $("addDevice").disabled=running||devices.length>=4;
+  $("send").disabled=running;
+  $("pause").disabled=!running;
+  $("pause").textContent=paused?"继续":"暂停";
+  $("step").disabled=!transaction;
+  $("repeat").disabled=running&&!$("repeat").checked;
+  $("configuration").textContent=Number($("frequency").value)/1000+" kHz · 7 位地址";
+  $("summary").textContent="事务 "+total+" · 成功 "+successes;
+  $("received").textContent=hex(received)||"—";
+  $("readSetting").style.display=$("operation").value==="read"?"":"none";
+  $("writeSetting").style.display=$("operation").value==="write"?"":"none";
+}
+const phase=(kind,label,direction,byte=null,extra={})=>({kind,label,direction,byte,...extra});
+function buildPhases(plan) {
+  const count=plan.matches.length;
+  const list=[phase("control","START","out"),phase("address","地址 "+addrText(plan.address)+" · W","out",(plan.address<<1)),
+    phase("addressAck",count?"ACK":"NACK","in",null,{error:!count,collision:count>1})];
+  if(count!==1){list.push(phase("control","STOP","out"));return list;}
+  list.push(phase("register","寄存器 "+addrText(plan.register),"out",plan.register),phase("ack","ACK","in"));
+  if(plan.operation==="write"){
+    plan.data.forEach((byte,index)=>{
+      list.push(phase("write","写入 "+hexByte(byte),"out",byte),phase("writeAck","ACK","in",null,{writeIndex:index}));
+    });
+  }else{
+    const device=plan.matches[0];
+    list.push(phase("control","重复 START","out"),phase("address","地址 "+addrText(plan.address)+" · R","out",(plan.address<<1)|1),phase("addressAck","ACK","in"));
+    for(let i=0;i<plan.length;i++){
+      const byte=device.memory[(plan.register+i)&255];
+      list.push(phase("read","读取 "+hexByte(byte),"in",byte),
+        phase("masterAck",i===plan.length-1?"主机 NACK · 读完":"主机 ACK","out"));
+    }
+  }
+  list.push(phase("control","STOP","out"));
+  return list;
+}
+function showSteps(){
+  const container=$("steps");container.replaceChildren();
+  for(const item of history){
+    const span=document.createElement("span");span.textContent=item.label;
+    if(item.error)span.className="error";container.append(span);
+  }
+  if(transaction){
+    const current=transaction.phases[transaction.index];
+    if(!paused){const span=document.createElement("span");span.textContent=current.label;span.className=current.error?"error current":"current";container.append(span);}
+  }
+  if(!container.children.length){const span=document.createElement("span");span.textContent="等待 START";container.append(span);}
+}
+function updatePhaseStatus(){
+  const current=transaction.phases[transaction.index];
+  if(current.kind==="address") message(current.label+" · 所有设备检查地址");
+  else if(current.kind==="addressAck"&&current.collision) message("多个同址设备同时 ACK · 无法独立寻址",true);
+  else if(current.error) message("NACK · 无设备应答",true);
+  else message(current.label);
+  showSteps();renderDeviceStatus();
+}
+function start(){
+  if(running)return;
+  try{
+    const plan=inputPlan();
+    devices.forEach(device=>{device.state="等待寻址";device.indicator="idle";});
+    history=[];received=[];lastPhase=null;
+    transaction={plan,phases:buildPhases(plan),index:0,age:0};
+    running=true;paused=false;total++;
+    renderDevices();updateControls();updatePhaseStatus();updateCode();
+  }catch(error){message(error.message,true);}
+}
+function completePhase(){
+  const {plan,phases,index}=transaction;
+  const current=phases[index];lastPhase=current;
+  history.push({label:current.label,error:current.error||current.collision});
+  if(current.kind==="address"){
+    devices.forEach(device=>{
+      const match=plan.matches.includes(device);
+      device.indicator=match?"selected":"idle";
+      device.state=match?"地址匹配":"地址不匹配";
+    });
+  }else if(current.kind==="addressAck"){
+    for(const device of plan.matches){
+      device.state=current.collision?"同址 ACK · 冲突":"ACK · 已选中";
+      device.indicator=current.collision?"error":"selected";
+    }
+  }else if(current.kind==="writeAck"){
+    const device=plan.matches[0], offset=current.writeIndex;
+    device.memory[(plan.register+offset)&255]=plan.data[offset];
+    device.state="写入 "+hexByte(plan.data[offset]);
+  }else if(current.kind==="read"){
+    received.push(current.byte);plan.matches[0].state="返回 "+hexByte(current.byte);updateControls();
+  }
+  transaction.index++;transaction.age=0;
+  if(transaction.index>=phases.length){
+    const count=plan.matches.length;
+    if(count===1){successes++;message(plan.operation==="read"?"读取完成 · "+hex(received):"写入完成 · "+hex(plan.data));}
+    else if(count===0)message("通信结束 · 地址无应答",true);
+    else message("通信结束 · 地址冲突（多个设备 ACK，教学演示中止）",true);
+    transaction=null;
+    if($("repeat").checked){repeatWait=650;}
+    else{running=false;paused=false;renderDevices();}
+    updateControls();showSteps();updateCode();
+  }else updatePhaseStatus();
+}
+function duration(item){return item.kind==="control"?480:item.kind.includes("Ack")||item.kind==="ack"?620:1000;}
+function advance(milliseconds){
+  if(transaction){
+    while(transaction&&milliseconds>0){
+      const remaining=duration(transaction.phases[transaction.index])-transaction.age;
+      const elapsed=Math.min(remaining,milliseconds);
+      transaction.age+=elapsed;milliseconds-=elapsed;
+      if(transaction.age>=duration(transaction.phases[transaction.index])-0.001)completePhase();
+    }
+  }else if(running){
+    repeatWait-=milliseconds;
+    if(repeatWait<=0){running=false;start();}
+  }
+}
+function step(){
+  if(!transaction)return;
+  paused=true;completePhase();
+  if(transaction){$("status").textContent="已暂停 · 下一步 "+transaction.phases[transaction.index].label;showSteps();}
+  updateControls();
+}
+function togglePause(){
+  if(!running)return;paused=!paused;
+  if(paused){$("status").textContent="演示已暂停";$("status").dataset.error="false";}
+  else message(lastStatus,lastError);
+  updateControls();showSteps();
+}
+function reset(){
+  transaction=null;running=false;paused=false;repeatWait=0;received=[];history=[];lastPhase=null;total=successes=0;
+  $("repeat").checked=false;
+  devices.forEach(device=>{device.state="等待寻址";device.indicator="idle";});
+  message("等待主机发起通信");renderDevices();updateControls();updateCode();showSteps();
+}
+
+// Canvas bus diagram. Both SDA and SCL branches are physically shared.
+function fitCanvas(){
+  const bounds=canvas.getBoundingClientRect(),ratio=Math.min(window.devicePixelRatio||1,3);
+  const w=Math.max(1,Math.round(bounds.width*ratio)),h=Math.max(1,Math.round(bounds.height*ratio));
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+  ctx.setTransform(w/WIDTH,0,0,h/HEIGHT,0,0);
+}
+function label(text,x,y,size,color="#f2f4f6",align="center",weight=600){
+  ctx.fillStyle=color;ctx.font=weight+" "+size+"px 'Microsoft YaHei','Segoe UI',sans-serif";ctx.textAlign=align;ctx.textBaseline="middle";
+  ctx.fillText(text,x,y);
+}
+function line(points,color,width=4){
+  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap="round";ctx.lineJoin="round";
+  ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();
+}
+function dot(x,y,color,radius=5){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();}
+function box(x,y,w,h,color,glow=false){
+  ctx.save();ctx.strokeStyle=color;ctx.lineWidth=4;if(glow){ctx.shadowColor=color;ctx.shadowBlur=16;}
+  ctx.beginPath();ctx.roundRect(x,y,w,h,16);ctx.stroke();ctx.restore();
+}
+function locations(){
+  const count=devices.length,width=count===4?195:230,left=440,right=1290;
+  return devices.map((device,i)=>{
+    const center=count===1?(left+right)/2:left+width/2+i*(right-left-width)/(count-1);
+    return {device,center,x:center-width/2,width,sda:center-27,scl:center+27};
+  });
+}
+function sdaBranch(x,sda,scl,chipTop){
+  return [[x,sda],[x,scl-9],[x+6.36,scl-6.36],[x+9,scl],[x+6.36,scl+6.36],[x,scl+9],[x,chipTop]];
+}
+function glowPath(points,color,progress){
+  const lengths=points.slice(1).map((point,i)=>Math.hypot(point[0]-points[i][0],point[1]-points[i][1]));
+  const distance=lengths.reduce((a,b)=>a+b,0);
+  if(distance<=0)return;
+  function pointAt(offset){
+    let remaining=Math.max(0,Math.min(distance,offset));
+    for(let i=0;i<lengths.length;i++){
+      if(remaining<=lengths[i]||i===lengths.length-1){
+        const [x,y]=points[i], [nx,ny]=points[i+1], fraction=lengths[i]?remaining/lengths[i]:0;
+        return [x+(nx-x)*fraction,y+(ny-y)*fraction];
+      }
+      remaining-=lengths[i];
+    }
+    return points.at(-1);
+  }
+  const head=distance*Math.max(0,Math.min(1,progress));
+  ctx.save();ctx.shadowColor=color;ctx.shadowBlur=18;
+  for(let i=0;i<10;i++){
+    const at=head-(9-i)*7;if(at<0)continue;
+    ctx.globalAlpha=(i+1)/10;line([pointAt(Math.max(0,at-8)),pointAt(at)],color,6);
+  }
+  ctx.globalAlpha=1;const [x,y]=pointAt(head);dot(x,y,color,5.5);ctx.shadowBlur=0;dot(x,y,"#ffffff",2.5);
+  ctx.restore();
+}
+function draw(){
+  fitCanvas();ctx.fillStyle="#0d0e10";ctx.fillRect(0,0,WIDTH,HEIGHT);
+  const sda=125,scl=205,chipTop=335,startX=310,endX=1330;
+  const spots=locations(), current=transaction?transaction.phases[transaction.index]:null;
+  const progress=current?Math.min(1,transaction.age/duration(current)):0;
+  const dataColor=current?.error||current?.collision?RED:current?.direction==="in"?GREEN:BLUE;
+  // Draw the two shared trunk lines; the SDA crossing of SCL has a bridge.
+  line([[startX,sda],[endX,sda]],"#ededee");
+  line([[startX,scl],[endX,scl]],"#ededee");
+  for(const spot of spots){
+    line([[spot.sda,sda],[spot.sda,scl-9]],"#ededee",3);
+    ctx.strokeStyle="#ededee";ctx.lineWidth=3;ctx.beginPath();ctx.arc(spot.sda,scl,9,-Math.PI/2,Math.PI/2);ctx.stroke();
+    line([[spot.sda,scl+9],[spot.sda,chipTop]],"#ededee",3);
+    line([[spot.scl,scl],[spot.scl,chipTop]],"#ededee",3);
+    dot(spot.sda,sda,"#ededee",4);dot(spot.scl,scl,"#ededee",4);
+    const selected=spot.device.indicator==="selected",error=spot.device.indicator==="error";
+    box(spot.x,chipTop,spot.width,117,error?RED:selected?GREEN:"#eeeeef",selected||error);
+    label(spot.device.name,spot.center,chipTop+35,29);
+    label(spot.device.address.toUpperCase().replace("0X","0x"),spot.center,chipTop+66,24,selected?GREEN:error?RED:"#b6b8bf");
+    label(spot.device.state,spot.center,chipTop+94,17,selected?GREEN:error?RED:"#a5a8b0");
+    label("SDA",spot.sda-34,chipTop-16,15,"#c0c3c9");
+    label("SCL",spot.scl+34,chipTop-16,15,"#c0c3c9");
+  }
+  box(50,72,260,203,"#eeeeef");
+  label("MCU A",180,159,40);label("主机",180,210,25,"#b6b8bf");
+  label("SDA · 双向数据",329,sda-20,22,BLUE,"left");
+  label("SCL · 主机时钟",329,scl-20,22,YELLOW,"left");
+  if(current){
+    // The logical flow travels on the shared bus. Clock markers are amber,
+    // address/data markers travel to every connected branch.
+    if(current.kind!=="control"){
+      const clockProgress=(progress*3)%1;
+      glowPath([[startX,scl],[endX,scl]],YELLOW,clockProgress);
+      for(const spot of spots)glowPath([[spot.scl,scl],[spot.scl,chipTop]],YELLOW,clockProgress);
+    }
+    const addresses=transaction.plan.matches;
+    if(current.direction==="out"){
+      glowPath([[startX,sda],[endX,sda]],dataColor,progress);
+      for(const spot of spots){
+        const branchStart=(spot.sda-startX)/(endX-startX)*.62;
+        const p=(progress-branchStart)/(1-branchStart);
+        if(p>=0)glowPath(sdaBranch(spot.sda,sda,scl,chipTop),dataColor,p);
+      }
+    }else{
+      for(const spot of spots.filter(item=>addresses.includes(item.device))){
+        glowPath([...sdaBranch(spot.sda,sda,scl,chipTop).reverse(),[startX,sda]],dataColor,progress);
+      }
+      if(!addresses.length)label("无 ACK",180,375,22,RED);
+    }
+    label(current.label,180,322,24,dataColor);
+    if(current.byte!==null)label("HEX "+hexByte(current.byte),180,352,21,dataColor);
+  }else if(lastPhase){
+    label("STOP · 总线空闲",180,322,23,"#b6b8bf");
+  }else label("等待 START",180,322,23,"#b6b8bf");
+  if(!spots.length)label("没有从设备",850,401,25,"#b6b8bf");
+}
+function animate(now){
+  if(previousTime===null)previousTime=now;
+  const dt=Math.min(100,now-previousTime);previousTime=now;
+  if(running&&!paused)advance(dt*speed);
+  draw();requestAnimationFrame(animate);
+}
+for(const id of ["frequency","target","register","operation","readLength","payload"]){
+  $(id).addEventListener("input",()=>{updateControls();updateCode();});
+  $(id).addEventListener("change",()=>{updateControls();updateCode();});
+}
+$("send").addEventListener("click",start);
+$("pause").addEventListener("click",togglePause);
+$("step").addEventListener("click",step);
+$("reset").addEventListener("click",reset);
+$("repeat").addEventListener("change",()=>{
+  if(!$("repeat").checked&&running&&!transaction){running=false;paused=false;renderDevices();updateControls();}
+});
+$("speed").addEventListener("input",()=>{speed=Number($("speed").value);$("speedValue").textContent=speed+"×";});
+$("showCode").addEventListener("change",()=>{
+  const visible=$("showCode").checked;$("codePanel").hidden=!visible;$("visualLayout").classList.toggle("with-code",visible);updateCode();
+});
+$("addDevice").addEventListener("click",()=>{
+  if(devices.length>=4||running)return;
+  const address=chooseFreeAddress();devices.push(makeDevice("从设备 "+(nextId+1),address,address));renderDevices();updateCode();updateControls();
+});
+$("restore").addEventListener("click",()=>{defaults();$("target").value="0x68";reset();});
+$("missingPreset").addEventListener("click",()=>{$("target").value=addrText(chooseFreeAddress());updateCode();message("已选择不存在的地址，点击发送事务观察 NACK");});
+$("conflictPreset").addEventListener("click",()=>{
+  if(devices.length<2)defaults();
+  devices[1].address=devices[0].address;$("target").value=devices[0].address;
+  reset();message("两个设备使用相同地址，点击发送观察同时 ACK");
+});
+$("fullscreen").addEventListener("click",async()=>{
+  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
+  catch{message("当前浏览器无法进入全屏，可使用 F11",true);}
+});
+document.addEventListener("fullscreenchange",()=>{$("fullscreen").textContent=document.fullscreenElement?"退出全屏":"全屏演示";});
+document.addEventListener("keydown",event=>{
+  if(event.target.matches("input,select,button,textarea")||event.ctrlKey||event.altKey||event.metaKey)return;
+  if(event.code==="Space"){event.preventDefault();togglePause();}
+  if(event.key==="ArrowRight"){event.preventDefault();step();}
+});
+defaults();renderDevices();updateControls();updateCode();requestAnimationFrame(animate);
+</script>
+</body>
+</html>
