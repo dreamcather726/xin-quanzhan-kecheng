@@ -292,7 +292,7 @@ function mountUART(root) {
   const colors = ["#37ebff", "#baff59"];
   const ports = [{ tx:0, rx:0, buffer:[], result:"等待发送" }, { tx:0, rx:0, buffer:[], result:"等待发送" }];
   const lanes = [null, null];
-  let paused = false, previousTime = null, speed = 1, repeatPlan = null, repeatWait = 0;
+  let paused = false, stepping = false, previousTime = null, speed = 1, repeatPlan = null, repeatWait = 0;
   let flash = [0, 0];
   let lastStatus = "等待发送", lastError = false;
   const hex = data => data.map(value => value.toString(16).padStart(2,"0").toUpperCase()).join(" ");
@@ -366,7 +366,7 @@ function mountUART(root) {
   function updateControls() {
     const busy = active();
     for (let i=0;i<2;i++) {
-      $("send"+i).disabled = !!lanes[i] || repeatPlan !== null;
+      $("send"+i).disabled = stepping || !!lanes[i] || repeatPlan !== null;
       for (const prefix of ["baud","format"]) $(prefix+i).disabled = busy;
       for (const prefix of ["mode","payload"]) $(prefix+i).disabled = !!lanes[i] || repeatPlan !== null;
       updatePort(i);
@@ -374,7 +374,7 @@ function mountUART(root) {
     $("both").disabled = !!lanes[0] || !!lanes[1] || repeatPlan !== null;
     $("pause").disabled = !busy;
     $("pause").textContent = paused ? "继续" : "暂停";
-    $("step").disabled = !lanes.some(Boolean);
+    $("step").disabled = !lanes.some(Boolean) || (stepping && !paused);
     $("repeat").disabled = lanes.some(Boolean) && repeatPlan === null;
     updateConfiguration();
   }
@@ -389,7 +389,7 @@ function mountUART(root) {
     updateControls();
   }
   function send(indices) {
-    if (indices.some(index => lanes[index]) || repeatPlan) return;
+    if (stepping || indices.some(index => lanes[index]) || repeatPlan) return;
     try {
       const valid = configurationMatches();
       const plan = indices.map(index => ({index,bytes:parsePayload(index),valid,...configuration(index)}));
@@ -445,10 +445,24 @@ function mountUART(root) {
     flash = flash.map(value => Math.max(0,value-milliseconds));
   }
   function step() {
-    if (!lanes.some(Boolean)) return;
-    const nextArrival = Math.min(...lanes.filter(Boolean).map(lane => FLIGHT+lane.delivered*SPACING-lane.age));
-    paused = true;
-    advance(Math.max(0,nextArrival)+0.01);
+    if (!lanes.some(Boolean) || (stepping && !paused)) return;
+    stepping = true;
+    paused = false;
+    $("status").textContent = "正在单步传输 · 到达下一字节后暂停";
+    $("status").dataset.error = "false";
+    updateControls();
+  }
+  function advanceStep(milliseconds) {
+    const nextArrival = Math.max(0, Math.min(...lanes.filter(Boolean).map(lane => FLIGHT+lane.delivered*SPACING-lane.age)));
+    if (milliseconds < nextArrival) {
+      advance(milliseconds);
+      return;
+    }
+    // Let the glow travel at the current animation speed and stop at the
+    // first receiving event, including simultaneous arrivals in both lanes.
+    advance(nextArrival+0.000001);
+    stepping = false;
+    paused = active();
     if (paused) {
       $("status").textContent = "演示已暂停 · 单步接收完成";
       $("status").dataset.error = "false";
@@ -456,7 +470,7 @@ function mountUART(root) {
     updateControls();
   }
   function reset() {
-    lanes.fill(null); repeatPlan = null; repeatWait = 0; paused = false; flash = [0,0];
+    lanes.fill(null); repeatPlan = null; repeatWait = 0; paused = false; stepping = false; flash = [0,0];
     $("repeat").checked = false;
     ports.forEach(port => Object.assign(port,{tx:0,rx:0,buffer:[],result:"等待发送"}));
     message("等待发送");
@@ -467,6 +481,9 @@ function mountUART(root) {
     paused = !paused;
     if (paused) {
       $("status").textContent = "演示已暂停";
+      $("status").dataset.error = "false";
+    } else if (stepping) {
+      $("status").textContent = "正在单步传输 · 到达下一字节后暂停";
       $("status").dataset.error = "false";
     } else message(lastStatus,lastError);
     updateControls();
@@ -557,7 +574,10 @@ function mountUART(root) {
   function animate(now) {
     if (previousTime===null) previousTime=now;
     const dt=Math.min(100,now-previousTime); previousTime=now;
-    if (!paused && (active() || flash.some(Boolean))) advance(dt*speed);
+    if (!paused && (active() || flash.some(Boolean))) {
+      if (stepping) advanceStep(dt*speed);
+      else advance(dt*speed);
+    }
     draw();
     animationFrame=requestAnimationFrame(animate);
   }
@@ -616,7 +636,7 @@ function mountI2C(root) {
   const hexByte = value => value.toString(16).padStart(2,"0").toUpperCase();
   const hex = values => values.map(hexByte).join(" ");
   const addrText = value => "0x"+hexByte(value);
-  let nextId=0, devices=[], transaction=null, running=false, paused=false, repeatWait=0, speed=1;
+  let nextId=0, devices=[], transaction=null, running=false, paused=false, stepping=false, repeatWait=0, speed=1;
   let total=0, successes=0, received=[], previousTime=null, lastStatus="等待主机发起通信", lastError=false;
   let history=[], lastPhase=null;
   function makeDevice(name,address,seed) {
@@ -716,7 +736,7 @@ function mountI2C(root) {
     $("send").disabled=running;
     $("pause").disabled=!running;
     $("pause").textContent=paused?"继续":"暂停";
-    $("step").disabled=!transaction;
+    $("step").disabled=!transaction||(stepping&&!paused);
     $("repeat").disabled=running&&!$("repeat").checked;
     $("configuration").textContent=Number($("frequency").value)/1000+" kHz · 7 位地址";
     $("summary").textContent="事务 "+total+" · 成功 "+successes;
@@ -779,6 +799,8 @@ function mountI2C(root) {
     }catch(error){message(error.message,true);}
   }
   function completePhase(){
+    const stopAfterPhase=stepping;
+    stepping=false;
     const {plan,phases,index}=transaction;
     const current=phases[index];lastPhase=current;
     history.push({label:current.label,error:current.error||current.collision});
@@ -811,11 +833,19 @@ function mountI2C(root) {
       else{running=false;paused=false;renderDevices();}
       updateControls();showSteps();updateCode();
     }else updatePhaseStatus();
+    if(stopAfterPhase && running){
+      paused=true;
+      $("status").textContent=transaction
+        ?"已暂停 · 下一步 "+transaction.phases[transaction.index].label
+        :"当前事务结束 · 已暂停连续发送";
+      $("status").dataset.error=String(current.error||current.collision||lastError);
+      updateControls();showSteps();
+    }
   }
   function duration(item){return item.kind==="control"?480:item.kind.includes("Ack")||item.kind==="ack"?620:1000;}
   function advance(milliseconds){
     if(transaction){
-      while(transaction&&milliseconds>0){
+      while(transaction&&!paused&&milliseconds>0){
         const remaining=duration(transaction.phases[transaction.index])-transaction.age;
         const elapsed=Math.min(remaining,milliseconds);
         transaction.age+=elapsed;milliseconds-=elapsed;
@@ -827,19 +857,20 @@ function mountI2C(root) {
     }
   }
   function step(){
-    if(!transaction)return;
-    paused=true;completePhase();
-    if(transaction){$("status").textContent="已暂停 · 下一步 "+transaction.phases[transaction.index].label;showSteps();}
+    if(!transaction||(stepping&&!paused))return;
+    stepping=true;paused=false;
+    updatePhaseStatus();
     updateControls();
   }
   function togglePause(){
     if(!running)return;paused=!paused;
     if(paused){$("status").textContent="演示已暂停";$("status").dataset.error="false";}
+    else if(stepping&&transaction)updatePhaseStatus();
     else message(lastStatus,lastError);
     updateControls();showSteps();
   }
   function reset(){
-    transaction=null;running=false;paused=false;repeatWait=0;received=[];history=[];lastPhase=null;total=successes=0;
+    transaction=null;running=false;paused=false;stepping=false;repeatWait=0;received=[];history=[];lastPhase=null;total=successes=0;
     $("repeat").checked=false;
     devices.forEach(device=>{device.state="等待寻址";device.indicator="idle";});
     message("等待主机发起通信");renderDevices();updateControls();updateCode();showSteps();
