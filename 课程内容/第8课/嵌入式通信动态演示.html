@@ -32,6 +32,7 @@
       <button id="tab-uart" role="tab" aria-selected="true" aria-controls="module-uart" data-module="uart">UART</button>
       <button id="tab-i2c" role="tab" aria-selected="false" aria-controls="module-i2c" data-module="i2c" tabindex="-1">I²C</button>
       <button id="tab-spi" role="tab" aria-selected="false" aria-controls="module-spi" data-module="spi" tabindex="-1">SPI</button>
+      <button id="tab-can" role="tab" aria-selected="false" aria-controls="module-can" data-module="can" tabindex="-1">CAN</button>
     </div>
     <button id="fullscreen">全屏演示</button>
     <span id="fullscreenHint" role="status" hidden></span>
@@ -40,6 +41,7 @@
 <div id="module-uart" class="module" role="tabpanel" aria-labelledby="tab-uart"></div>
 <div id="module-i2c" class="module" role="tabpanel" aria-labelledby="tab-i2c" hidden></div>
 <div id="module-spi" class="module" role="tabpanel" aria-labelledby="tab-spi" hidden></div>
+<div id="module-can" class="module" role="tabpanel" aria-labelledby="tab-can" hidden></div>
 
 <!-- Each visual simulator has its own DOM and scoped styles. -->
 <template id="uart-template">
@@ -349,6 +351,68 @@
     </section>
   </div>
   <div class="info"><span>蓝色 MOSI　设备识别色 MISO　黄色 SCLK　独立 CS 低电平有效</span><span>课堂数据交换模型 · 释放片选后 MISO 为高阻　　<strong>空格 暂停 / 继续　→ 单步</strong></span></div>
+</main>
+</template>
+<template id="can-template" data-base-style="i2c">
+<style>
+  canvas { aspect-ratio:1400/545; }
+  .can-config { display:grid; grid-template-columns:repeat(auto-fit,minmax(265px,1fr)); gap:10px; }
+  .can-card { min-width:0; border:1px solid #414247; border-radius:9px; background:#141518; padding:12px; }
+  .can-card h3 { color:var(--node-color); display:flex; align-items:center; gap:7px; font-size:15px; }
+  .can-card h3:before { content:""; width:9px; height:9px; border-radius:50%; background:var(--node-color); }
+  .can-fields { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin:9px 0; }
+  .can-fields label { font-size:12px; color:var(--muted); display:grid; gap:3px; min-width:0; }
+  .can-fields .wide { grid-column:1/-1; }
+  .can-card .row { justify-content:space-between; }
+  .can-card .row label { font-size:12px; display:flex; align-items:center; gap:5px; }
+  .can-card .row button { padding:5px 9px; font-size:12px; }
+  .can-result { margin-top:8px; border-top:1px solid #34353a; padding-top:6px; color:var(--muted); min-height:36px; font-size:12px; overflow-wrap:anywhere; }
+  .can-result span { display:block; font-family:Consolas,"Microsoft YaHei",monospace; }
+  .can-summary { display:flex; align-items:center; gap:9px; flex-wrap:wrap; margin-top:12px; }
+  .can-summary label { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:13px; }
+  .can-summary select { width:auto; min-width:110px; }
+  #addNode { margin-left:auto; }
+  #noAck { accent-color:var(--red); }
+  @media(min-width:851px) and (max-height:900px) { canvas { max-width:calc((100vh - 465px) * 2.56); } }
+  @media(max-width:600px) { .can-config { grid-template-columns:1fr; } }
+</style>
+<main>
+  <header>
+    <div><h1>CAN 总线通信</h1><p class="subtitle">经典 CAN 标准数据帧　/　多节点广播　/　无损仲裁</p></div>
+  </header>
+  <section class="stage" aria-label="CAN 差分总线与仲裁动态示意图">
+    <div class="stage-top"><span id="status" role="status" aria-live="polite">总线空闲 · 等待发送</span><span id="configuration">500 kbit/s · 11 位 ID</span></div>
+    <div class="visual-layout" id="visualLayout">
+      <canvas id="diagram" width="1400" height="545" aria-label="多个 MCU 经过 CAN 收发器连接到 CAN_H 与 CAN_L，展示广播和优先级仲裁">多个节点共享两根差分信号线，通过消息 ID 仲裁。</canvas>
+      <aside class="code-panel" id="codePanel" hidden>
+        <h2>CAN 通用伪代码</h2>
+        <div class="code-card"><h3 id="senderTitle">发送节点</h3><pre id="senderCode"></pre></div>
+        <div class="code-card"><h3 id="receiverTitle">接收节点与 ID 过滤</h3><pre id="receiverCode"></pre></div>
+        <p class="code-help">硬件 CAN 控制器自动处理仲裁、CRC 和应答。本示例仅展示 11 位标准数据帧的主要通信事件。</p>
+      </aside>
+    </div>
+    <div id="steps" class="log" aria-label="CAN 总线传输过程"><span>等待发送</span></div>
+    <div class="toolbar">
+      <button id="both" class="primary">同时发送并仲裁</button>
+      <button id="pause" disabled>暂停</button>
+      <button id="step" disabled>单步</button>
+      <button id="reset">清空 / 复位</button>
+      <label><input id="repeat" type="checkbox">连续发送</label>
+      <label><input id="showCode" type="checkbox" aria-controls="codePanel">显示伪代码</label>
+      <label class="speed">演示速度 <input id="speed" type="range" min="0.25" max="3" step="0.25" value="1"><output id="speedValue">1×</output></label>
+    </div>
+  </section>
+  <section class="panel" style="margin-top:14px">
+    <div class="panel-head"><h2>总线节点</h2><span class="mono" id="summary">成功 0 · 仲裁退出 0 · 错误 0</span></div>
+    <div id="nodeList" class="can-config"></div>
+    <div class="can-summary">
+      <label>总线位速率 <select id="bitrate"><option value="125000">125 kbit/s</option><option value="250000">250 kbit/s</option><option value="500000" selected>500 kbit/s</option><option value="1000000">1 Mbit/s</option></select></label>
+      <label><input type="checkbox" id="noAck">模拟无 ACK</label>
+      <button id="restore" class="small">恢复默认节点</button>
+      <button id="addNode" class="small">＋ 添加节点</button>
+    </div>
+  </section>
+  <div class="info"><span>节点识别色代表消息来源　黄色高亮表示总线仲裁　红色表示错误</span><span>滤波仅决定上交数据，正常接收节点仍确认有效帧　　<strong>空格 暂停 / 继续　→ 单步</strong></span></div>
 </main>
 </template>
 <script>
@@ -1705,11 +1769,440 @@ function mountSPI(root) {
   return {activate,deactivate,handleKeydown};
 }
 
+function mountCAN(root){
+  const $=id=>root.getElementById(id);
+  const canvas=$("diagram"),ctx=canvas.getContext("2d");
+  const WIDTH=1400,HEIGHT=545;
+  const {fitCanvas,label,line,dot,box,glowPath}=createBusPainter(canvas,WIDTH,HEIGHT);
+  const BLUE="#37ebff",GREEN="#baff59",YELLOW="#ffce66",RED="#ff717c";
+  const colors=[BLUE,GREEN,"#c193ff","#ff8ac5"];
+  const idText=value=>"0x"+value.toString(16).padStart(3,"0").toUpperCase();
+  const hexByte=value=>value.toString(16).padStart(2,"0").toUpperCase();
+  const hex=values=>values.map(hexByte).join(" ");
+  const literal=values=>"["+values.map(value=>"0x"+hexByte(value)).join(", ")+"]";
+  let nodes=[],batch=null,running=false,paused=false,stepping=false,repeatWait=0,repeatPlan=null;
+  let speed=1,previousTime=null,animationFrame=null,history=[];
+  let successes=0,exits=0,errors=0,lastStatus="总线空闲 · 等待发送",lastError=false,focusNode=0,lastSenders=[];
+  function node(slot,id,data,filter,participate){
+    return {slot,name:"MCU "+String.fromCharCode(65+slot),color:colors[slot],id:idText(id),data,filter,participate,
+      state:"总线空闲",indicator:"idle",rxCount:0,lastRx:null};
+  }
+  function defaults(){
+    nodes=[node(0,0x100,"AA 55 3C","0x200",true),node(1,0x200,"12 34","0x100",true),node(2,0x300,"60","0x300",false)];
+    focusNode=0;
+  }
+  function parseId(value,label){
+    const text=String(value).trim();
+    if(!/^(?:0x)?[0-9a-f]{1,3}$/i.test(text))throw new Error(label+"需要 000～7FF 的 HEX ID");
+    const id=parseInt(text.replace(/^0x/i,""),16);
+    if(id>0x7FF)throw new Error(label+"超出 11 位标准 ID 范围");
+    return id;
+  }
+  function parseData(value){
+    const text=value.replace(/\s+/g,"");
+    if(!/^(?:[\da-fA-F]{2}){0,8}$/.test(text))throw new Error("经典 CAN 数据需要 0～8 个完整 HEX 字节");
+    return text?text.match(/../g).map(item=>parseInt(item,16)):[];
+  }
+  function filterId(item){
+    const text=item.filter.trim();
+    return text==="*"||text.toUpperCase()==="ALL"?null:parseId(text,item.name+" 过滤 ID");
+  }
+  function accepts(item,id){
+    const filter=filterId(item);
+    return filter===null||filter===id;
+  }
+  function request(item){
+    return {node:item,id:parseId(item.id,item.name+" 发送 ID"),bytes:parseData(item.data)};
+  }
+  function message(text,error=false){
+    lastStatus=text;lastError=error;$("status").textContent=text;$("status").dataset.error=String(error);
+  }
+  function updateCode(){
+    try{
+      const current=currentPhase(),focused=nodes.find(item=>item.slot===focusNode)||nodes[0];
+      const sending=current?.winner?[current.winner]:current?.contenders||(lastSenders.length?lastSenders.slice():nodes.filter(item=>item.participate).map(request));
+      if(!sending.length&&focused)sending.push(request(focused));
+      const rate=Number($("bitrate").value);
+      $("senderTitle").textContent=sending.length?"发送 · "+sending.map(item=>item.node.name).join(" / "):"发送节点";
+      $("senderTitle").style.color=sending.length===1?sending[0].node.color:"";
+      $("senderCode").textContent=["CAN_Init("+rate+", STANDARD);","",
+        ...sending.flatMap(item=>["// "+item.node.name,"id = "+idText(item.id)+";","data = "+literal(item.bytes)+";","CAN_Send(id, data, "+item.bytes.length+");",""]),
+        "// CAN 控制器自动处理仲裁"].join("\n");
+      const other=nodes.find(item=>item!==sending[0]?.node)||focused;
+      $("receiverTitle").textContent=other?other.name+" · 接收过滤":"接收过滤";
+      $("receiverTitle").style.color=other?.color||"";
+      const filter=other?filterId(other):null;
+      $("receiverCode").textContent=[
+        "CAN_Init("+rate+", STANDARD);",
+        "CAN_SetFilter("+(filter===null?"ACCEPT_ALL":idText(filter))+");",
+        "ON_RECEIVE:",
+        "    frame = CAN_Read();",
+        "    Process_Data(frame);",
+        "// 硬件 ACK 与应用过滤独立"
+      ].join("\n");
+    }catch(error){$("senderCode").textContent="// "+error.message;$("receiverCode").textContent="// 等待有效参数";}
+  }
+  function createField(card,item,key,title,value,wide=false){
+    const wrapper=document.createElement("label");if(wide)wrapper.className="wide";wrapper.textContent=title;
+    const input=document.createElement("input");input.type="text";input.value=value;input.spellcheck=false;input.disabled=running;
+    input.setAttribute("aria-label",item.name+" "+title);
+    input.addEventListener("input",()=>{item[key]=input.value;focusNode=item.slot;lastSenders=[];updateCode();});
+    wrapper.append(input);card.append(wrapper);
+  }
+  function renderNodes(){
+    const list=$("nodeList");list.replaceChildren();
+    for(const item of nodes){
+      const card=document.createElement("div");card.className="can-card";card.style.setProperty("--node-color",item.color);
+      const title=document.createElement("h3");title.textContent=item.name;
+      const fields=document.createElement("div");fields.className="can-fields";
+      createField(fields,item,"id","发送 ID",item.id);
+      createField(fields,item,"filter","接收 ID（* 全部）",item.filter);
+      createField(fields,item,"data","DATA · HEX",item.data,true);
+      const row=document.createElement("div");row.className="row";
+      const toggle=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.checked=item.participate;
+      check.disabled=running;check.setAttribute("aria-label",item.name+" 参与同时发送");
+      check.addEventListener("change",()=>{item.participate=check.checked;lastSenders=[];updateCode();updateControls();});
+      toggle.append(check,"参与仲裁");
+      const actions=document.createElement("div");actions.className="row";
+      const send=document.createElement("button");send.textContent="发送";send.disabled=running;
+      send.setAttribute("aria-label",item.name+" 发送");send.style.color=item.color;
+      send.addEventListener("click",()=>begin([item]));
+      const remove=document.createElement("button");remove.textContent="移除";remove.className="danger";remove.disabled=running||nodes.length<=1;
+      remove.setAttribute("aria-label",item.name+" 移除");
+      remove.addEventListener("click",()=>{nodes=nodes.filter(other=>other!==item);lastSenders=[];renderNodes();updateControls();updateCode();});
+      actions.append(send,remove);row.append(toggle,actions);
+      const result=document.createElement("div");result.className="can-result";result.id="nodeResult"+item.slot;
+      card.append(title,fields,row,result);list.append(card);
+    }
+    renderNodeResults();
+  }
+  function renderNodeResults(){
+    for(const item of nodes){
+      const output=$("nodeResult"+item.slot);if(!output)continue;
+      output.replaceChildren();
+      const state=document.createElement("span");state.textContent=item.state;
+      state.style.color=item.indicator==="error"?RED:item.indicator==="wait"?YELLOW:item.indicator==="active"?item.color:"#a5a8b0";
+      output.append(state);
+      const payload=document.createElement("span");
+      if(item.lastRx){
+        payload.style.color=item.lastRx.color;
+        payload.textContent="RX "+item.lastRx.source+" · "+idText(item.lastRx.id)+" · "+(hex(item.lastRx.bytes)||"空数据")+"（"+item.rxCount+" 帧）";
+      }else payload.textContent="RX —";
+      output.append(payload);
+    }
+  }
+  function updateControls(){
+    $("both").disabled=running||nodes.filter(item=>item.participate).length<2;
+    $("pause").disabled=!running;$("pause").textContent=paused?"继续":"暂停";
+    $("step").disabled=!batch||(stepping&&!paused);
+    $("repeat").disabled=running&&!$("repeat").checked;
+    $("bitrate").disabled=running;$("noAck").disabled=running;$("restore").disabled=running;
+    $("addNode").disabled=running||nodes.length>=4;
+    $("configuration").textContent=Number($("bitrate").value)/1000+" kbit/s · 11 位 ID";
+    $("summary").textContent="成功 "+successes+" · 仲裁退出 "+exits+" · 错误 "+errors;
+    renderNodeResults();
+  }
+  const bitAt=(item,bit)=>(item.id>>bit)&1;
+  function buildBatch(requests,noAck){
+    let remaining=requests.slice();
+    const phases=[];
+    while(remaining.length){
+      let contenders=remaining.slice();
+      phases.push({kind:"start",label:"SOF · 开始发送",contenders:contenders.slice()});
+      for(let bit=10;bit>=0&&contenders.length>1;bit--){
+        const values=contenders.map(item=>bitAt(item,bit)),bus=Math.min(...values);
+        const losers=contenders.filter((_,index)=>values[index]!==bus);
+        const survivors=contenders.filter((_,index)=>values[index]===bus);
+        phases.push({kind:"arb",label:"ID 位 "+bit+" · 总线 "+bus,contenders:contenders.slice(),bit,bus,losers,survivors});
+        contenders=survivors;
+      }
+      if(contenders.length>1){
+        phases.push({kind:"sameId",label:"相同 ID · 无法按 ID 继续区分",contenders});
+        remaining=remaining.filter(item=>!contenders.includes(item));
+      }else{
+        const winner=contenders[0];
+        remaining=remaining.filter(item=>item!==winner);
+        phases.push({kind:"broadcast",label:idText(winner.id)+" · 广播 DATA",winner,waiting:remaining.slice()});
+        const ackNodes=noAck?[]:nodes.filter(item=>item!==winner.node);
+        phases.push({kind:"ack",label:ackNodes.length?"ACK 槽 · 显性 0":"ACK 槽 · 隐性 1，无应答",winner,ackNodes,waiting:remaining.slice()});
+        if(!ackNodes.length)break;
+      }
+      if(remaining.length)phases.push({kind:"idle",label:"总线空闲 · 等待节点重新发送",contenders:remaining.slice()});
+    }
+    return {requests:requests.slice(),noAck,phases,index:0,age:0};
+  }
+  function currentPhase(){return batch?.phases[batch.index]||null;}
+  function showSteps(){
+    const log=$("steps");log.replaceChildren();
+    for(const item of history.slice(-14)){
+      const chip=document.createElement("span");chip.textContent=item.text;
+      if(item.color){chip.style.color=item.color;chip.style.borderColor=item.color;}log.append(chip);
+    }
+    if(batch){const chip=document.createElement("span");chip.textContent=currentPhase().label;chip.className="current";log.append(chip);}
+    if(!log.children.length){const chip=document.createElement("span");chip.textContent="等待发送";log.append(chip);}
+  }
+  function phaseStatus(){
+    const phase=currentPhase();if(!phase)return;
+    if(phase.kind==="start"){
+      phase.contenders.forEach(item=>{item.node.state="尝试发送 "+idText(item.id);item.node.indicator="active";});
+      message(phase.label+" · "+phase.contenders.map(item=>item.node.name).join(" / "));
+    }else if(phase.kind==="arb"){
+      phase.contenders.forEach(item=>{item.node.state="仲裁位 "+phase.bit+" · 发 "+bitAt(item,phase.bit);item.node.indicator="active";});
+      message(phase.label+(phase.bus===0?"（显性优先）":"（隐性）"));
+    }else if(phase.kind==="broadcast"){
+      focusNode=phase.winner.node.slot;phase.winner.node.state="获得总线 · 发送中";phase.winner.node.indicator="active";
+      message(phase.winner.node.name+" · "+phase.label);
+    }else if(phase.kind==="ack"){
+      message(phase.label,phase.ackNodes.length===0);
+    }else if(phase.kind==="sameId")message(phase.label+" · 教学演示中止该同 ID 组",true);
+    else message(phase.label);
+    showSteps();renderNodeResults();updateCode();
+  }
+  function launch(requests,noAck){
+    nodes.forEach(item=>{item.state="监听总线";item.indicator="idle";});
+    history=[];lastSenders=requests.slice();batch=buildBatch(requests,noAck);running=true;paused=false;stepping=false;
+    renderNodes();updateControls();phaseStatus();
+  }
+  function begin(items){
+    if(running)return;
+    try{
+      if(!items.length)throw new Error("请选择发送节点");
+      nodes.forEach(filterId);
+      const requests=items.map(request);
+      focusNode=items[0].slot;
+      repeatPlan=$("repeat").checked?{requests,noAck:$("noAck").checked}:null;
+      launch(requests,$("noAck").checked);
+    }catch(error){message(error.message,true);}
+  }
+  function completePhase(){
+    const stopAfter=stepping;stepping=false;
+    const phase=currentPhase();
+    let terminalError=false;
+    if(phase.kind==="arb"){
+      exits+=phase.losers.length;
+      for(const loser of phase.losers){loser.node.state="发 1、读 0 · 退出仲裁";loser.node.indicator="wait";}
+      history.push({text:phase.label+(phase.losers.length?" · "+phase.losers.map(item=>item.node.name).join("/")+" 等待":""),color:YELLOW});
+      if(phase.survivors.length===1){
+        phase.survivors[0].node.state="赢得仲裁 · "+idText(phase.survivors[0].id);
+        history.push({text:phase.survivors[0].node.name+" 获胜",color:phase.survivors[0].node.color});
+      }
+    }else if(phase.kind==="broadcast"){
+      history.push({text:phase.winner.node.name+" "+idText(phase.winner.id)+" · "+(hex(phase.winner.bytes)||"空数据"),color:phase.winner.node.color});
+      phase.winner.node.state="帧已发出 · 等待 ACK";
+    }else if(phase.kind==="ack"){
+      const {winner,ackNodes,waiting}=phase;
+      if(ackNodes.length){
+        successes++;
+        winner.node.state="发送成功 · 收到 ACK";winner.node.indicator="active";
+        for(const item of ackNodes){
+          const matched=accepts(item,winner.id),queued=waiting.some(entry=>entry.node===item);
+          if(matched){
+            item.rxCount++;
+            item.lastRx={source:winner.node.name,color:winner.node.color,id:winner.id,bytes:winner.bytes.slice()};
+          }
+          item.state=(matched?"ID 匹配 · 已接收":"过滤忽略 · 仍 ACK")+(queued?" · 待重发":"");
+          item.indicator=queued?"wait":matched?"active":"idle";
+        }
+        history.push({text:"ACK · "+ackNodes.map(item=>item.name).join("/"),color:GREEN});
+      }else{
+        errors++;terminalError=true;repeatPlan=null;$("repeat").checked=false;
+        winner.node.state="ACK 错误 · 未确认";winner.node.indicator="error";
+        for(const entry of waiting){entry.node.state="等待重发 · 本次演示停止";entry.node.indicator="wait";}
+        history.push({text:"无 ACK · 发送未确认",color:RED});
+      }
+    }else if(phase.kind==="sameId"){
+      errors++;repeatPlan=null;$("repeat").checked=false;
+      for(const item of phase.contenders){item.node.state="同 ID · 示例停止该组";item.node.indicator="error";}
+      history.push({text:"相同 ID "+idText(phase.contenders[0].id),color:RED});
+    }else history.push({text:phase.label,color:phase.kind==="start"?YELLOW:null});
+    batch.index++;batch.age=0;
+    if(batch.index>=batch.phases.length){
+      const sameIdError=batch.phases.some(item=>item.kind==="sameId");
+      batch=null;
+      message(terminalError?"发送未确认 · 无 ACK，本次演示停止":sameIdError?"本轮结束 · 同 ID 竞争组已中止":"本轮通信完成 · 总线空闲",terminalError||sameIdError);
+      if(repeatPlan&&$("repeat").checked)repeatWait=650;
+      else{running=false;paused=false;renderNodes();}
+      updateControls();showSteps();updateCode();
+    }else{phaseStatus();updateControls();}
+    if(stopAfter&&running){
+      paused=true;$("status").textContent=batch?"单步完成 · 下一步 "+currentPhase().label:"本轮已完成 · 已暂停连续发送";
+      updateControls();
+    }
+  }
+  const duration=phase=>phase.kind==="broadcast"?1300:phase.kind==="arb"?850:phase.kind==="ack"?900:650;
+  function advance(milliseconds){
+    if(batch){
+      while(batch&&!paused&&milliseconds>0){
+        const remaining=duration(currentPhase())-batch.age;
+        const delta=Math.min(milliseconds,remaining);
+        batch.age+=delta;milliseconds-=delta;
+        if(batch.age>=duration(currentPhase())-0.001)completePhase();
+      }
+    }else if(running&&repeatPlan){
+      repeatWait-=milliseconds;
+      if(repeatWait<=0)launch(repeatPlan.requests,repeatPlan.noAck);
+    }
+  }
+  function step(){
+    if(!batch||(stepping&&!paused))return;
+    stepping=true;paused=false;phaseStatus();updateControls();
+  }
+  function togglePause(){
+    if(!running)return;paused=!paused;
+    if(paused){$("status").textContent="演示已暂停";$("status").dataset.error="false";}
+    else if(batch)phaseStatus();
+    else message(lastStatus,lastError);
+    updateControls();
+  }
+  function reset(){
+    batch=null;running=false;paused=false;stepping=false;repeatPlan=null;repeatWait=0;
+    totalReset();$("repeat").checked=false;
+    message("总线空闲 · 等待发送");renderNodes();updateControls();showSteps();updateCode();
+  }
+  function totalReset(){
+    successes=exits=errors=0;history=[];lastSenders=[];
+    for(const item of nodes){item.state="总线空闲";item.indicator="idle";item.rxCount=0;item.lastRx=null;}
+  }
+
+  const H=333,L=403,TOP=57,TRANSCEIVER_BOTTOM=273;
+  function locations(){
+    const count=nodes.length,width=count>=4?254:320,left=95,right=1305;
+    return nodes.map((item,index)=>{
+      const center=count===1?700:left+width/2+index*(right-left-width)/(count-1);
+      return {item,center,x:center-width/2,width,h:center-18,l:center+18};
+    });
+  }
+  function hPath(spot){return [[spot.h,TRANSCEIVER_BOTTOM],[spot.h,H]];}
+  function lPath(spot){return [[spot.l,TRANSCEIVER_BOTTOM],[spot.l,H-8],[spot.l+5.66,H-5.66],[spot.l+8,H],[spot.l+5.66,H+5.66],[spot.l,H+8],[spot.l,L]];}
+  function termination(x){
+    const points=[[x,H],[x,H+12],[x-8,H+17],[x+8,H+25],[x-8,H+33],[x+8,H+41],[x-8,H+49],[x,L-12],[x,L]];
+    line(points,"#bbbfc5",2.5);
+    label("120Ω",x<700?x+18:x-18,(L+H)/2,16,"#bbbfc5",x<700?"left":"right");
+  }
+  function drawBits(spot,phase){
+    let id;
+    try{id=parseId(spot.item.id,"ID");}catch{label("ID 无效",spot.center,TOP+85,17,RED);return;}
+    const bits=id.toString(2).padStart(11,"0");
+    const active=phase?.kind==="arb"&&phase.contenders.some(item=>item.node===spot.item);
+    const index=active?10-phase.bit:-1;
+    const cell=19,left=spot.center-(11*cell)/2;
+    for(let i=0;i<11;i++){
+      const x=left+i*cell,highlight=i===index;
+      const color=highlight?YELLOW:spot.item.color;
+      ctx.fillStyle=highlight?"#ffe09a":"#17191d";ctx.fillRect(x,TOP+70,16,24);
+      ctx.strokeStyle=highlight?YELLOW:"#55575c";ctx.lineWidth=1;ctx.strokeRect(x,TOP+70,16,24);
+      label(bits[i],x+8,TOP+82,15,highlight?"#161616":color);
+    }
+  }
+  function route(from,to,rail){
+    const f=rail===H?hPath(from):lPath(from),t=rail===H?hPath(to):lPath(to);
+    return [...f,...t.slice().reverse()];
+  }
+  function draw(){
+    fitCanvas();ctx.fillStyle="#0d0e10";ctx.fillRect(0,0,WIDTH,HEIGHT);
+    const spots=locations(),phase=currentPhase(),progress=phase?Math.min(1,batch.age/duration(phase)):0;
+    line([[55,H],[1345,H]],"#ededee",4);line([[55,L],[1345,L]],"#ededee",4);
+    termination(55);termination(1345);
+    label("CAN_H",73,H-17,21,"#e8eaef","left");label("CAN_L",73,L+18,21,"#e8eaef","left");
+    for(const spot of spots){
+      const item=spot.item,color=item.color;
+      line(hPath(spot),"#ededee",3);line(lPath(spot),"#ededee",3);
+      dot(spot.h,H,"#eee",4);dot(spot.l,L,"#eee",4);
+      line([[spot.center,TOP+151],[spot.center,238]],"#b6b8bf",3);
+      box(spot.center-79,238,158,35,"#8d929c");label("CAN 收发器",spot.center,255,16,"#d1d4d8");
+      const active=item.indicator==="active",waiting=item.indicator==="wait",error=item.indicator==="error";
+      box(spot.x,TOP,spot.width,151,error?RED:waiting?YELLOW:active?color:color+"96",active||error);
+      label(item.name,spot.center,TOP+25,31,color);
+      label("TX ID "+item.id,spot.center,TOP+54,20,color);
+      drawBits(spot,phase);
+      label(item.state,spot.center,TOP+111,16,error?RED:waiting?YELLOW:active?color:"#a5a8b0");
+      if(item.lastRx)label("RX "+idText(item.lastRx.id)+" · "+item.lastRx.source,spot.center,TOP+136,17,item.lastRx.color);
+      else label("RX —",spot.center,TOP+136,16,"#a5a8b0");
+    }
+    if(phase){
+      if(phase.kind==="start"||phase.kind==="arb"){
+        for(const contender of phase.contenders){
+          const spot=spots.find(loc=>loc.item===contender.node);if(!spot)continue;
+          glowPath(hPath(spot),contender.node.color,progress);glowPath(lPath(spot),contender.node.color,progress);
+        }
+        if(phase.kind==="arb"){
+          const color=phase.bus===0?YELLOW:"#e6e8ed";
+          glowPath([[55,H],[1345,H]],color,progress);glowPath([[55,L],[1345,L]],color,progress);
+          label("ID 位 "+phase.bit+"　总线 "+phase.bus+" · "+(phase.bus===0?"显性":"隐性"),700,467,29,color);
+          if(phase.losers.length)label(phase.losers.map(item=>item.node.name).join(" / ")+" 发 1、读 0，退出仲裁",700,505,21,YELLOW);
+          else label("当前位相同，继续比较下一位",700,505,20,"#b6b8bf");
+        }else label("SOF · 节点同时开始发送",700,470,27,YELLOW);
+      }else if(phase.kind==="broadcast"){
+        const spot=spots.find(loc=>loc.item===phase.winner.node);
+        if(spot){
+          for(const rail of [H,L]){
+            for(const to of spots.filter(loc=>loc!==spot))glowPath(route(spot,to,rail),phase.winner.node.color,progress);
+            if(spots.length===1)glowPath(rail===H?hPath(spot):lPath(spot),phase.winner.node.color,progress);
+          }
+        }
+        label(phase.winner.node.name+"　ID "+idText(phase.winner.id),700,460,29,phase.winner.node.color);
+        label("DATA　"+(hex(phase.winner.bytes)||"（0 字节）"),700,499,25,phase.winner.node.color);
+      }else if(phase.kind==="ack"){
+        const target=spots.find(loc=>loc.item===phase.winner.node);
+        if(target)for(const ack of phase.ackNodes){
+          const from=spots.find(loc=>loc.item===ack);
+          if(from)for(const rail of [H,L])glowPath(route(from,target,rail),ack.color,progress);
+        }
+        label(phase.ackNodes.length?"ACK 槽 · 显性 0":"ACK 槽 · 隐性 1",700,465,30,phase.ackNodes.length?GREEN:RED);
+        label(phase.ackNodes.length?"有效帧得到确认，ID 过滤只决定是否接收":"没有接收节点应答，本次发送未确认",700,503,20,phase.ackNodes.length?GREEN:RED);
+      }else if(phase.kind==="sameId"){
+        label("同一 ID：本示例中止此组竞争",700,473,29,RED);
+      }else label("总线空闲 · 等待节点重新发送",700,473,27,YELLOW);
+    }else label("总线空闲 · 任意节点可以发起通信",700,473,26,"#b6b8bf");
+  }
+  function animate(now){
+    if(previousTime===null)previousTime=now;
+    const dt=Math.min(100,now-previousTime);previousTime=now;
+    if(running&&!paused)advance(dt*speed);
+    draw();animationFrame=requestAnimationFrame(animate);
+  }
+  $("both").addEventListener("click",()=>begin(nodes.filter(item=>item.participate)));
+  $("pause").addEventListener("click",togglePause);
+  $("step").addEventListener("click",step);
+  $("reset").addEventListener("click",reset);
+  $("repeat").addEventListener("change",()=>{
+    if(!$("repeat").checked){repeatPlan=null;if(running&&!batch){running=false;paused=false;renderNodes();updateControls();}}
+  });
+  $("speed").addEventListener("input",()=>{speed=Number($("speed").value);$("speedValue").textContent=speed+"×";});
+  $("showCode").addEventListener("change",()=>{
+    const visible=$("showCode").checked;$("codePanel").hidden=!visible;$("visualLayout").classList.toggle("with-code",visible);updateCode();
+  });
+  $("bitrate").addEventListener("change",()=>{updateControls();updateCode();});
+  $("addNode").addEventListener("click",()=>{
+    if(running||nodes.length>=4)return;
+    const slot=colors.findIndex((_,index)=>!nodes.some(item=>item.slot===index));
+    nodes.push(node(slot,(slot+1)*0x100,hexByte(0x50+slot),"*",false));nodes.sort((a,b)=>a.slot-b.slot);
+    renderNodes();updateControls();updateCode();
+  });
+  $("restore").addEventListener("click",()=>{defaults();$("noAck").checked=false;reset();});
+  function handleKeydown(event){
+    if(event.composedPath()[0].matches("input,select,button,textarea")||event.ctrlKey||event.altKey||event.metaKey)return;
+    if(event.code==="Space"){event.preventDefault();togglePause();}
+    if(event.key==="ArrowRight"){event.preventDefault();step();}
+  }
+  defaults();renderNodes();updateControls();updateCode();
+  function activate(){
+    if(animationFrame===null){previousTime=null;animationFrame=requestAnimationFrame(animate);}
+  }
+  function deactivate(){
+    if(running&&!paused)togglePause();
+    if(animationFrame!==null)cancelAnimationFrame(animationFrame);
+    animationFrame=null;previousTime=null;
+  }
+  return {activate,deactivate,handleKeydown};
+}
+
 // Keep each experiment's state while freezing its animation when it is hidden.
 const moduleDefinitions={
   uart:mountUART,
   i2c:mountI2C,
-  spi:mountSPI
+  spi:mountSPI,
+  can:mountCAN
 };
 const modules={};
 let activeKey=null;
