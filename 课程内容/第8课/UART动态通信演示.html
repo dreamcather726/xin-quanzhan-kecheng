@@ -66,7 +66,7 @@
   </header>
   <section class="stage" aria-label="UART 通信动态示意图">
     <div class="stage-top"><span id="status" role="status" aria-live="polite">等待发送</span><span id="configuration">115200 baud · 8N1　|　参数匹配</span></div>
-    <canvas id="diagram" width="1400" height="500" aria-label="ESP32-S3 和 STM32 之间的 TX、RX、GND 连接与双向数据流">ESP32-S3 TX 至 STM32 RX，STM32 TX 至 ESP32-S3 RX，共地。</canvas>
+    <canvas id="diagram" width="1400" height="500" aria-label="MCU A 和 MCU B 之间的 TX、RX、GND 连接与双向数据流">MCU A TX 至 MCU B RX，MCU B TX 至 MCU A RX，共地。</canvas>
     <div class="toolbar">
       <button id="both" class="primary">两端同时发送</button>
       <button id="pause" disabled>暂停</button>
@@ -78,24 +78,24 @@
   </section>
   <div class="ports">
     <section class="port blue">
-      <div class="port-head"><h2>ESP32-S3</h2><span class="counter" id="counter0">TX 0 B / RX 0 B</span></div>
+      <div class="port-head"><h2>MCU A</h2><span class="counter" id="counter0">TX 0 B / RX 0 B</span></div>
       <div class="settings">
         <label>波特率 <select id="baud0"><option>9600</option><option>57600</option><option selected>115200</option><option>230400</option></select></label>
         <label>格式 <select id="format0"><option>8N1</option><option>8E1</option><option>8O1</option><option>8N2</option></select></label>
         <label>编码 <select id="mode0"><option value="hex">HEX</option><option value="text">文本 UTF-8</option></select></label>
       </div>
-      <div class="send-row"><input id="payload0" type="text" aria-label="ESP32-S3 发送内容" value="AA 55 02 01 3C 3F" spellcheck="false"><button class="send" id="send0">发送 →</button></div>
+      <div class="send-row"><input id="payload0" type="text" aria-label="MCU A 发送内容" value="AA 55 02 01 3C 3F" spellcheck="false"><button class="send" id="send0">发送 →</button></div>
       <div class="receive"><small>接收缓冲区 · HEX</small><output id="received0">—</output></div>
       <div class="record">最近结果 <span id="result0">等待发送</span></div>
     </section>
     <section class="port green">
-      <div class="port-head"><h2>STM32</h2><span class="counter" id="counter1">TX 0 B / RX 0 B</span></div>
+      <div class="port-head"><h2>MCU B</h2><span class="counter" id="counter1">TX 0 B / RX 0 B</span></div>
       <div class="settings">
         <label>波特率 <select id="baud1"><option>9600</option><option>57600</option><option selected>115200</option><option>230400</option></select></label>
         <label>格式 <select id="format1"><option>8N1</option><option>8E1</option><option>8O1</option><option>8N2</option></select></label>
         <label>编码 <select id="mode1"><option value="hex">HEX</option><option value="text">文本 UTF-8</option></select></label>
       </div>
-      <div class="send-row"><input id="payload1" type="text" aria-label="STM32 发送内容" value="AA 55 02 81 3C BF" spellcheck="false"><button class="send" id="send1">← 发送</button></div>
+      <div class="send-row"><input id="payload1" type="text" aria-label="MCU B 发送内容" value="AA 55 02 81 3C BF" spellcheck="false"><button class="send" id="send1">← 发送</button></div>
       <div class="receive"><small>接收缓冲区 · HEX</small><output id="received1">—</output></div>
       <div class="record">最近结果 <span id="result1">等待发送</span></div>
     </section>
@@ -109,7 +109,7 @@ const canvas = $("diagram");
 const ctx = canvas.getContext("2d");
 const WIDTH = 1400, HEIGHT = 500;
 const FLIGHT = 1050, SPACING = 290, REPEAT_GAP = 550;
-const names = ["ESP32-S3", "STM32"];
+const names = ["MCU A", "MCU B"];
 const colors = ["#37ebff", "#baff59"];
 const ports = [{ tx:0, rx:0, buffer:[], result:"等待发送" }, { tx:0, rx:0, buffer:[], result:"等待发送" }];
 const lanes = [null, null];
@@ -302,7 +302,7 @@ function device(index,x) {
   if (hot) { ctx.shadowColor=colors[1-index]; ctx.shadowBlur=22*(flash[index]/550); }
   ctx.beginPath(); ctx.roundRect(x,top,width,height,18); ctx.stroke();
   ctx.restore();
-  label(names[index],x+width/2,237,index===0?37:41);
+  label(names[index],x+width/2,237,41);
   label(hot?"收到数据":lanes[index]?"正在发送":"就绪",x+width/2,286,20,hot?colors[1-index]:lanes[index]?colors[index]:"#a8abb0");
 }
 function particle(index,byte,position,y,valid) {
@@ -335,9 +335,9 @@ function draw() {
   label("TX",335,135,26,"#f2f4f6","left"); label("RX",1065,135,26,"#f2f4f6","right");
   label("RX",335,242,26,"#f2f4f6","left"); label("TX",1065,242,26,"#f2f4f6","right");
   label("GND",335,348,24,"#b6b8bf","left"); label("GND",1065,348,24,"#b6b8bf","right");
-  label("控制指令",700,67,27,colors[0]);
+  label("A 端发送",700,67,27,colors[0]);
   arrow(700,107,1,colors[0]);
-  label("轮速反馈",700,320,27,colors[1]);
+  label("B 端发送",700,320,27,colors[1]);
   arrow(570,320,-1,colors[1]);
   for (let index=0;index<2;index++) {
     const lane=lanes[index];
