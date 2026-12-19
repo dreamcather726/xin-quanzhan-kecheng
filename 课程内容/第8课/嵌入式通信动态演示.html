@@ -743,6 +743,7 @@ function createBusPainter(canvas, WIDTH, HEIGHT) {
     }
     ctx.globalAlpha=1;const [x,y]=pointAt(head);dot(x,y,color,5.5);ctx.shadowBlur=0;dot(x,y,"#ffffff",2.5);
     ctx.restore();
+    return [x,y];
   }
   return {fitCanvas,label,line,dot,box,glowPath};
 }
@@ -1244,7 +1245,7 @@ function mountSPI(root) {
   const literal=values=>"["+values.map(value=>"0x"+hexByte(value)).join(", ")+"]";
   let devices=[],chosen=new Set(),transaction=null,running=false,paused=false,stepping=false;
   let speed=1,previousTime=null,animationFrame=null,repeatWait=0,history=[];
-  let received=[],total=0,exchanged=0,masterReply=null,lastStatus="等待主机选择设备",lastError=false;
+  let received=[],total=0,exchanged=0,masterReply=null,lastExchange=null,lastStatus="等待主机选择设备",lastError=false;
   let poll=null,pollResults=[],pollCode=null;
   function device(cs,name,miso,response){
     return {cs,name,miso,response,color:colors[cs],state:"CS HIGH · 未选中",indicator:"idle",rx:[]};
@@ -1381,6 +1382,20 @@ function mountSPI(root) {
   }
   const duration=phase=>phase.kind==="exchange"?1150:520;
   function currentPhase(){return transaction?.phases[transaction.index]||null;}
+  function exchangeSnapshot(plan,phase,pending){
+    return {
+      tx:hexByte(phase.byte),index:phase.index,total:plan.bytes.length,pending,
+      targets:plan.targets,
+      replies:plan.drivers.map(driver=>({device:driver.device,value:hexByte(driver.bytes[phase.index]??0xFF)}))
+    };
+  }
+  function displayedExchange(){
+    const phase=currentPhase();
+    if(phase?.kind==="exchange"&&(!paused||transaction.age>0||!lastExchange)){
+      return exchangeSnapshot(transaction.plan,phase,true);
+    }
+    return lastExchange;
+  }
   function showSteps(){
     const log=$("steps");log.replaceChildren();
     for(const entry of history){
@@ -1410,7 +1425,7 @@ function mountSPI(root) {
       const cs=plan.targets.map(item=>"CS"+item.cs).join(" / ");
       const phases=[{kind:"select",label:cs+" LOW"},...plan.bytes.map((byte,index)=>({kind:"exchange",label:"MOSI "+hexByte(byte),byte,index})),{kind:"release",label:cs+" HIGH"}];
       devices.forEach(item=>{item.rx=[];item.indicator="idle";item.state="CS HIGH · 未选中";});
-      received=[];history=[];masterReply=null;
+      received=[];history=[];masterReply=null;lastExchange=null;
       transaction={plan,phases,index:0,age:0,asserted:false};
       running=true;paused=false;stepping=false;total++;
       renderDevices();updateControls();phaseStatus();updateCode();
@@ -1450,6 +1465,7 @@ function mountSPI(root) {
       history.push({text:phase.label,color:YELLOW});
     }else if(phase.kind==="exchange"){
       exchanged++;
+      lastExchange=exchangeSnapshot(plan,phase,false);
       for(const item of plan.targets){item.rx.push(phase.byte);item.state="接收 "+hex(item.rx);}
       let responseLabel="MISO 高阻",replyColor=BLUE;
       if(plan.drivers.length===1){
@@ -1515,7 +1531,7 @@ function mountSPI(root) {
   }
   function reset(){
     transaction=null;running=false;paused=false;stepping=false;repeatWait=0;poll=null;pollResults=[];pollCode=null;
-    received=[];history=[];masterReply=null;total=exchanged=0;
+    received=[];history=[];masterReply=null;lastExchange=null;total=exchanged=0;
     $("repeat").checked=false;
     devices.forEach(item=>{item.state="CS HIGH · 未选中";item.indicator="idle";item.rx=[];});
     message("等待主机选择设备");renderDevices();updateControls();updateCode();showSteps();
@@ -1538,9 +1554,21 @@ function mountSPI(root) {
     });
   }
   function csPath(spot){return [[START,spot.csY],[spot.center,spot.csY],[spot.center,BOTTOM]];}
+  function byteTile(x,y,width,title,value,color){
+    label(title,x+width/2,y-14,16,color);
+    ctx.save();ctx.fillStyle=color+"17";ctx.strokeStyle=color;ctx.lineWidth=2.5;
+    ctx.beginPath();ctx.roundRect(x,y,width,58,8);ctx.fill();ctx.stroke();ctx.restore();
+    label(value,x+width/2,y+29,value.length>4?21:30,color);
+  }
+  function flowByte(point,value,color,rail){
+    if(!point||point[0]<575||Math.abs(point[1]-rail)>1)return;
+    ctx.save();ctx.fillStyle="#0d0e10";ctx.beginPath();
+    ctx.roundRect(point[0]-29,point[1]-33,58,22,4);ctx.fill();ctx.restore();
+    label("0x"+value,point[0],point[1]-22,16,color);
+  }
   function draw(){
     fitCanvas();ctx.fillStyle="#0d0e10";ctx.fillRect(0,0,WIDTH,HEIGHT);
-    const spots=locations(),phase=currentPhase(),plan=transaction?.plan;
+    const spots=locations(),phase=currentPhase(),plan=transaction?.plan,exchange=displayedExchange();
     const progress=phase?Math.min(1,transaction.age/duration(phase)):0;
     const selected=item=>!!plan?.targets.includes(item);
     for(const y of [SCLK,MOSI,MISO])line([[START,y],[END,y]],"#ededee",3.5);
@@ -1554,22 +1582,46 @@ function mountSPI(root) {
       label(low?"LOW":"HIGH",spot.center+10,BOTTOM+14,14,low?spot.item.color:"#b6b8bf","left");
       const color=spot.item.color,error=spot.item.indicator==="error";
       box(spot.x,TOP,spot.width,BOTTOM-TOP,error?RED:low?color:color+"96",error||low);
-      label(spot.item.name,spot.center,TOP+30,spot.width>=224?27:22,color);
       const chipState=low?"CS"+spot.item.cs+" LOW":"CS"+spot.item.cs+" HIGH";
-      label(chipState,spot.center,TOP+58,19,low?color:"#b6b8bf");
-      label(spot.item.indicator==="error"?"MISO 争用":spot.item.miso?"MISO "+(low?"已使能":"高阻"):"仅写入 · 无 MISO",spot.center,TOP+85,17,error?RED:low?color:"#a5a8b0");
+      if(exchange?.targets.includes(spot.item)){
+        const reply=exchange.replies.find(item=>item.device===spot.item);
+        const left=spot.center-spot.width*.24,right=spot.center+spot.width*.24;
+        label(spot.item.name,spot.center,TOP+19,spot.width>=224?24:21,color);
+        label(chipState,spot.center,TOP+40,16,low?color:"#b6b8bf");
+        label(exchange.pending?"MOSI 待收":"MOSI 已收",left,TOP+63,14,BLUE);
+        label("0x"+exchange.tx,left,TOP+88,24,BLUE);
+        label(reply?(exchange.pending?"MISO 发送":"MISO 已发"):"MISO",right,TOP+63,14,reply?color:"#a5a8b0");
+        label(reply?"0x"+reply.value:"高阻",right,TOP+88,24,reply?color:"#a5a8b0");
+        line([[spot.center,TOP+55],[spot.center,TOP+99]],"#43454a",1.5);
+      }else{
+        label(spot.item.name,spot.center,TOP+30,spot.width>=224?27:22,color);
+        label(chipState,spot.center,TOP+58,19,low?color:"#b6b8bf");
+        label(spot.item.indicator==="error"?"MISO 争用":spot.item.miso?"MISO "+(low?"已使能":"高阻"):"仅写入 · 无 MISO",spot.center,TOP+85,17,error?RED:low?color:"#a5a8b0");
+      }
       label("SCLK",spot.sclk,TOP-13,13,"#b6b8bf");
       label("MOSI",spot.mosi,TOP-13,13,"#b6b8bf");
       label(spot.item.miso?"MISO":"NC",spot.miso,TOP-13,13,"#b6b8bf");
     }
     const masterColor=masterReply?.error?RED:masterReply?.device?.color||"#eeeeef";
     box(40,70,270,480,masterColor,!!masterReply?.device||!!masterReply?.error);
-    label("MCU A",175,270,40);
-    if(masterReply?.device){
-      label("收到 "+masterReply.device.name,175,315,21,masterColor);
-      label("MISO "+masterReply.value,175,350,21,masterColor);
-    }else if(masterReply?.error)label("MISO 争用",175,315,25,RED);
-    else label("SPI 主机",175,315,24,"#b6b8bf");
+    label("MCU A",175,140,40);
+    label("SPI 主机",175,180,22,"#b6b8bf");
+    if(exchange){
+      const reply=exchange.replies.length===1?exchange.replies[0]:null;
+      const incomingColor=reply?reply.device.color:exchange.replies.length>1?RED:"#a5a8b0";
+      const incoming=reply?"0x"+reply.value:exchange.replies.length>1?"争用":"高阻";
+      byteTile(57,233,108,exchange.pending?"MOSI 发送":"MOSI 已发","0x"+exchange.tx,BLUE);
+      byteTile(185,233,108,reply?(exchange.pending?"MISO 待收":"MISO 已收"):"MISO 状态",incoming,incomingColor);
+      label((exchange.pending?"正在交换 ":"本次已交换 ")+(exchange.index+1)+"/"+exchange.total,175,326,23,exchange.pending?BLUE:incomingColor);
+      label(reply?"应答 · "+reply.device.name:exchange.replies.length>1?"多个 MISO 同时驱动":"无 MISO 输出",175,362,18,incomingColor);
+      label("共用 8 个 SCLK 时钟",175,405,20,YELLOW);
+      const clockCount=exchange.pending?Math.min(8,Math.floor(progress*8)):8;
+      for(let clock=0;clock<8;clock++)dot(91+24*clock,437,clock<clockCount?YELLOW:"#48494c",6);
+      const exchangeStatus=exchange.replies.length>1?"MISO 总线争用":
+        exchange.replies.length===0?(exchange.pending?"仅 MOSI 发送":"字节发送完成"):
+        exchange.pending?"两个方向同步交换":"字节交换完成";
+      label(exchangeStatus,175,482,20,exchange.replies.length>1?RED:exchange.pending?BLUE:incomingColor);
+    }else label("等待交换数据",175,345,22,"#b6b8bf");
     label("SCLK · 时钟",329,SCLK-19,21,YELLOW,"left");
     label("MOSI · 主机发送",329,MOSI-19,21,BLUE,"left");
     const misoColor=plan?.drivers.length>1?RED:plan?.drivers.length===1?plan.drivers[0].device.color:masterReply?.device?.color||"#a5a8b0";
@@ -1582,22 +1634,21 @@ function mountSPI(root) {
         const clockProgress=(progress*3)%1;
         glowPath([[START,SCLK],[END,SCLK]],YELLOW,clockProgress);
         for(const spot of spots)glowPath(branch(spot.sclk,SCLK),YELLOW,clockProgress);
-        glowPath([[START,MOSI],[END,MOSI]],BLUE,progress);
+        const mosiPoint=glowPath([[START,MOSI],[END,MOSI]],BLUE,progress);
+        flowByte(mosiPoint,hexByte(phase.byte),BLUE,MOSI);
         for(const spot of spots){
           const delay=(spot.mosi-START)/(END-START)*.57;
           if(progress>=delay)glowPath(branch(spot.mosi,MOSI),BLUE,(progress-delay)/(1-delay));
         }
         for(const driver of plan.drivers){
           const spot=spots.find(loc=>loc.item===driver.device);
-          if(spot)glowPath([...branch(spot.miso,MISO).reverse(),[START,MISO]],driver.device.color,progress);
+          if(spot){
+            const misoPoint=glowPath([...branch(spot.miso,MISO).reverse(),[START,MISO]],driver.device.color,progress);
+            if(plan.drivers.length===1)flowByte(misoPoint,hexByte(driver.bytes[phase.index]??0xFF),driver.device.color,MISO);
+          }
         }
-        if(plan.drivers.length>1)label("多路 MISO 同时驱动",175,400,21,RED);
-        else if(plan.drivers.length===1){
-          const driver=plan.drivers[0];label("← "+hexByte(driver.bytes[phase.index]??0xFF),175,400,25,driver.device.color);
-        }else label("MISO 高阻",175,400,22,"#a5a8b0");
-        label("MOSI "+hexByte(phase.byte),175,197,25,BLUE);
       }
-      label(phase.kind==="exchange"?"同步交换 1 字节":phase.kind==="select"?"片选有效":"释放片选",175,452,21,phase.kind==="exchange"?BLUE:YELLOW);
+      if(phase.kind!=="exchange")label(phase.kind==="select"?"片选有效":"释放片选",175,520,20,YELLOW);
     }else if(!spots.length)label("没有从设备",850,385,25,"#b6b8bf");
   }
   function animate(now){
