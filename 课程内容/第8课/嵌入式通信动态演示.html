@@ -11,7 +11,10 @@
   .navigation { background:#151519; border-bottom:1px solid #38393e; }
   .navigation-inner { max-width:1600px; margin:auto; padding:11px clamp(14px,3vw,48px); display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
   .brand { margin:0; font-size:17px; font-weight:700; white-space:nowrap; }
-  .tabs { display:flex; align-items:center; gap:7px; }
+  .tabs { display:flex; align-items:center; gap:7px; overflow-x:auto; min-width:0; max-width:100%; padding:3px; }
+  .extra-group { display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-width:0; max-width:100%; }
+  .extra-group label { display:grid; gap:1px; color:#b8bbc3; font-size:11px; }
+  .extra-group select { font:14px "Microsoft YaHei","Segoe UI",sans-serif; color:#f2f4f6; background:#232429; border:1px solid #414247; border-radius:6px; padding:6px; max-width:155px; }
   .navigation button { cursor:pointer; padding:9px 16px; border:1px solid #414247; border-radius:7px; background:#232429; color:#c9cbd0; font:inherit; white-space:nowrap; }
   .navigation button[aria-selected="true"] { border-color:#37ebff; box-shadow:inset 0 -2px #37ebff; color:#37ebff; background:#163239; font-weight:700; }
   .navigation button:hover { border-color:#777b82; color:#fff; }
@@ -34,6 +37,7 @@
       <button id="tab-spi" role="tab" aria-selected="false" aria-controls="module-spi" data-module="spi" tabindex="-1">SPI</button>
       <button id="tab-can" role="tab" aria-selected="false" aria-controls="module-can" data-module="can" tabindex="-1">CAN</button>
     </div>
+    <div class="extra-group" id="protocolGroups"></div>
     <button id="fullscreen">全屏演示</button>
     <span id="fullscreenHint" role="status" hidden></span>
   </div>
@@ -413,6 +417,45 @@
     </div>
   </section>
   <div class="info"><span>节点识别色代表消息来源　黄色高亮表示总线仲裁　红色表示错误</span><span>滤波仅决定上交数据，正常接收节点仍确认有效帧　　<strong>空格 暂停 / 继续　→ 单步</strong></span></div>
+</main>
+</template>
+<template id="lesson-transport-template" data-base-style="i2c">
+<style>
+  .transport-form { display:grid; grid-template-columns:repeat(auto-fit,minmax(195px,1fr)); gap:10px; }
+  .transport-form label { display:grid; gap:4px; color:var(--muted); font-size:12px; }
+  .transport-story { display:grid; gap:6px; padding:12px 16px; border-top:1px solid #292a2f; }
+  .transport-story p { overflow-wrap:anywhere; color:var(--muted); }
+  .transport-story strong { color:var(--blue); }
+  .transport-callout { color:var(--muted); margin-top:10px; font-size:13px; }
+</style>
+<main>
+  <header><div><h1 id="title"></h1><p class="subtitle" id="subtitle"></p></div></header>
+  <section class="stage">
+    <div class="stage-top"><span id="status" role="status" aria-live="polite">就绪</span><span id="counter"></span></div>
+    <div class="visual-layout" id="visualLayout">
+      <canvas id="diagram" width="1400" height="500" aria-label="通信拓扑与数据流动画"></canvas>
+      <aside class="code-panel" id="codePanel" hidden>
+        <h2>通用伪代码</h2>
+        <div class="code-card"><h3 id="codeTitle"></h3><pre id="code"></pre></div>
+      </aside>
+    </div>
+    <div class="transport-story"><strong id="eventName"></strong><p id="eventDetail"></p></div>
+    <div id="steps" class="log" aria-label="已完成的通信阶段"></div>
+    <div class="toolbar">
+      <button id="send" class="primary">开始发送</button>
+      <button id="pause" disabled>暂停</button>
+      <button id="step">单步</button>
+      <button id="reset">清空 / 复位</button>
+      <label><input id="repeat" type="checkbox">重复演示</label>
+      <label><input id="showCode" type="checkbox" aria-controls="codePanel">显示伪代码</label>
+      <label class="speed">演示速度 <input id="speed" type="range" min="0.25" max="3" step="0.25" value="1"><output id="speedValue">1×</output></label>
+    </div>
+  </section>
+  <section class="panel" style="margin-top:14px">
+    <div class="panel-head"><h2>场景设置</h2></div>
+    <div class="transport-form" id="settings"></div>
+    <p class="transport-callout" id="note"></p>
+  </section>
 </main>
 </template>
 <script>
@@ -2197,6 +2240,405 @@ function mountCAN(root){
   return {activate,deactivate,handleKeydown};
 }
 
+const transportColors={send:"#37ebff",reply:"#baff59",control:"#ffce66",error:"#ff717c",broker:"#c193ff"};
+const event=(name,detail,route=[],type="send",payload="")=>({name,detail,route,type,payload});
+const hexBytes=bytes=>bytes.map(value=>value.toString(16).padStart(2,"0").toUpperCase()).join(" ");
+function modbusFrame(bytes){
+  let crc=0xFFFF;
+  for(const byte of bytes){
+    crc^=byte;
+    for(let bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)?0xA001:0);
+  }
+  return hexBytes([...bytes,crc&255,crc>>>8]);
+}
+const transportLessons={
+  rs485:{
+    tab:"RS-485 / Modbus",group:"有线扩展",title:"RS-485 与 Modbus RTU",
+    subtitle:"A/B 差分总线　/　两线半双工　/　站号轮询",
+    nodes:["主站 MCU","仪表 1","仪表 2"], link:"A/B 差分总线",bus:true,input:"模拟寄存器值（0～65535）",initial:"60",numeric:true,
+    modes:["轮询两个仪表","访问不存在的站号","模拟 CRC 错误"],
+    note:"RS-485 定义物理链路。站号、功能码和 CRC 属于 Modbus RTU。示例用功能码 03 读取一个保持寄存器。",
+    build(mode,value){
+      const stations=mode===1?[3]:mode===2?[1]:[1,2],steps=[];
+      stations.forEach((station,index)=>{
+        const reg=mode===0&&index===1?Math.min(value+1,65535):value;
+        const request=modbusFrame([station,3,0,0,0,1]);
+        const reply=modbusFrame([station,3,2,reg>>>8,reg&255]);
+        steps.push(event("请求站 "+station,"主站使能发送，A/B 上的各站都看到请求。只有站号匹配的仪表准备应答。",
+          [[0,1],[0,2]],"send",request));
+        steps.push(event("主站释放总线","等待发送完成后关闭驱动，切回接收。接下来由被询问的仪表驱动 A/B。",[],"control"));
+        if(mode===1)steps.push(event("等待应答超时","站号 3 没有设备响应，本次请求结束。",[],"error"));
+        else{
+          const wireReply=mode===2?reply.slice(0,-2)+"FF":reply;
+          const badReply=wireReply===reply?reply.slice(0,-2)+"00":wireReply;
+          steps.push(event("仪表 "+station+" 应答","只有该站驱动总线，返回站号、功能码、数据和低字节在前的 CRC。",[station,0],"reply",mode===2?badReply:reply));
+          steps.push(event(mode===2?"CRC 不匹配":"寄存器读取成功",mode===2?"主站拒绝该帧。":"主站校验通过，解析出寄存器值 "+reg+"。",[],mode===2?"error":"reply"));
+        }
+      });
+      return {steps,code:['for (station in ['+stations.join(", ")+']):','    frame = RTU_ReadHolding(station, 0x0000, 1)','    SetDirection(TX); UART_Send(frame)','    WaitTxComplete(); SetDirection(RX)','    reply = ReadUntilTimeout()','    VerifyCRCAndDecode(reply)'].join("\n")};
+    }
+  },
+  usb:{
+    tab:"USB",group:"有线扩展",title:"USB 主机与设备",
+    subtitle:"主机发起事务　/　设备枚举　/　端点收发",
+    nodes:["电脑主机","接口芯片","目标 MCU"],link:"USB D+ / D−",input:"下发到设备的数据",initial:"LED=1",
+    modes:["原生 USB CDC","USB 转 UART"],
+    note:"枚举过程为教学简化。CDC 与 USB 转 UART 都可能在电脑上显示串口，USB 在线上的事务由主机发起。",
+    build(mode,data){
+      const target=mode?1:2,steps=[
+        event("插入并复位","电脑检测到设备并复位 USB 总线。",[0,target],"control"),
+        event("读取描述符","主机通过控制端点查询设备信息。",[0,target],"control","GET_DESCRIPTOR"),
+        event("返回描述符",mode?"电脑识别 USB 转 UART 桥接芯片。":"电脑识别 MCU 的 USB CDC 接口。",[target,0],"reply"),
+        event("设置地址与配置","主机为设备选择地址与配置，数据端点就绪。",[0,target],"control","SET_ADDRESS / SET_CONFIGURATION"),
+        event("OUT 事务","主机经 USB OUT 端点发送数据。",[0,target],"send",data)
+      ];
+      if(mode)steps.push(event("桥接到 UART","接口芯片将字节经 UART TX 发送到目标 MCU。",[1,2],"send",data),event("MCU 返回","MCU 经 UART 把数据送回桥接芯片。",[2,1],"reply",data));
+      steps.push(event("IN 令牌","电脑主动轮询设备的 IN 端点。",[0,target],"control","IN"),event("IN 数据","设备在主机发起的 IN 事务中返回数据。",[target,0],"reply",data));
+      return {steps,links:mode?[[0,1,"USB D+ / D−"],[1,2,"UART TX/RX"]]:[[0,2,"USB D+ / D−"]],hide:mode?[]:[1],code:["device = USB_Enumerate()","USB_WriteOUT(device, "+JSON.stringify(data)+")",...(mode?["// 桥接芯片把 OUT 数据转送到 UART"] : []),"reply = USB_ReadIN(device)"].join("\n")};
+    }
+  },
+  wifi:{
+    tab:"Wi-Fi",group:"无线",title:"Wi-Fi 局域网通信",
+    subtitle:"STA 加入接入点　/　SoftAP 提供热点",
+    nodes:["上位机","路由器 / AP","ESP32"],link:"Wi-Fi",wireless:true,input:"局域网消息",initial:"读取轮速",modes:["ESP32 作为 STA","ESP32 作为 SoftAP"],
+    note:"本场景展示局域网路径和应用消息。访问同一局域网内的服务可独立于互联网。",
+    build(mode,data){
+      return mode?{
+        hide:[1],links:[[0,2,"热点 Wi-Fi"]],
+        steps:[event("ESP32 开启热点","ESP32 提供 SoftAP，等待上位机加入。",[],"control"),event("上位机加入热点","建立本地无线链路。",[0,2],"control"),event("发送到本地服务","上位机向 ESP32 的局域网 IP 发送消息。",[0,2],"send",data),event("ESP32 返回","回复沿同一 Wi-Fi 链路返回。",[2,0],"reply","已收到")],
+        code:["ESP32.StartAP(ssid)","PC.JoinWiFi(ssid)","SendLocal(ESP32_IP, "+JSON.stringify(data)+")"].join("\n")
+      }:{
+        steps:[event("ESP32 加入 AP","ESP32 以 STA 身份加入路由器的 Wi-Fi。",[2,1],"control"),event("上位机加入同一网络","接入同一局域网后可访问 ESP32。",[0,1],"control"),event("局域网数据转发","上位机的数据经接入点到达 ESP32。",[0,1,2],"send",data),event("ESP32 返回","回复经接入点返回上位机。",[2,1,0],"reply","已收到")],
+        code:["ESP32.JoinWiFi(ssid)","PC.JoinWiFi(ssid)","SendLocal(ESP32_IP, "+JSON.stringify(data)+")"].join("\n")
+      };
+    }
+  },
+  ble:{
+    tab:"BLE",group:"无线",title:"BLE 广播与 GATT",
+    subtitle:"广播与扫描　/　连接后访问特征值　/　订阅通知",
+    nodes:["手机 · 客户端","ESP32 · 外设"],link:"蓝牙低功耗",wireless:true,input:"特征值数据",initial:"60 RPM",modes:["连接并写入","订阅并接收通知"],
+    note:"广播阶段用于发现设备。写入与通知发生在连接后的 GATT 通信中。",
+    build(mode,data){
+      const steps=[event("外设广播","手机扫描到设备的广播信息。",[1,0],"control","ADV"),event("建立连接","手机选择外设并建立 BLE 连接。",[0,1],"control"),event("发现 GATT 服务","客户端发现服务与特征值。",[0,1],"control")];
+      if(mode)steps.push(event("订阅通知","客户端向 CCCD 写入 0x0001。",[0,1],"control","CCCD 01 00"),event("外设通知","特征值更新后，外设主动通知客户端。",[1,0],"reply",data));
+      else steps.push(event("写入特征值","客户端发出带响应的 GATT 写入请求。",[0,1],"send",data),event("写入响应","外设返回写入结果。",[1,0],"reply","Write Response"));
+      return {steps,code:["peer = BLE_ScanAndConnect()","chr = GATT_FindCharacteristic(peer)",...(mode?["GATT_EnableNotify(chr)","Peripheral.Notify(chr, "+JSON.stringify(data)+")"]:["GATT_WriteWithResponse(chr, "+JSON.stringify(data)+")"])].join("\n")};
+    }
+  },
+  espnow:{
+    tab:"ESP-NOW",group:"无线",title:"ESP-NOW 点对点通信",
+    subtitle:"Wi-Fi 设备直接收发　/　对端 MAC　/　信道匹配",
+    nodes:["ESP32 A","ESP32 B"],link:"ESP-NOW",wireless:true,input:"遥控数据",initial:"LEFT",modes:["双方信道 6","发端 6 / 收端 11"],
+    note:"发送状态和应用是否执行是两件事。本场景只显示对端是否收到数据。",
+    build(mode,data){
+      return {steps:[event("设置射频信道","发送端选信道 6，接收端选信道 "+(mode?11:6)+"。",[],"control"),event("按对端 MAC 发送","A 向 B 直接发送 ESP-NOW 数据。",mode?[0,1,0.65]:[0,1],"send",data),
+        mode?event("信道不匹配","B 无法接收本次消息。",[],"error"):event("B 收到消息","接收回调得到完整应用数据。",[],"reply",data)],
+        code:["A.SetChannel(6)","B.SetChannel("+(mode?11:6)+")","A.AddPeer(B_MAC)","A.ESPNowSend(B_MAC, "+JSON.stringify(data)+")","B.OnReceive(ProcessData)"].join("\n")};
+    }
+  },
+  lora:{
+    tab:"LoRa",group:"无线",title:"LoRa 远距离短消息",
+    subtitle:"点对点射频　/　低速短报文　/　调制参数匹配",
+    nodes:["远端传感器","LoRa 接收站"],link:"LoRa 空口",wireless:true,input:"传感器上报内容",initial:"24.0 C",modes:["匹配参数","扩频因子不同"],
+    note:"这里演示点对点 LoRa 物理链路。速率、距离和空中时间取决于实际射频参数与环境。",
+    build(mode,data){
+      return {steps:[event("配置收发参数","同一频点和带宽，发端 SF7，收端 "+(mode?"SF9":"SF7")+"。",[],"control"),event("发送短报文","传感器把少量数据交给 LoRa 射频模块发送。",mode?[0,1,0.7]:[0,1],"send",data),
+        mode?event("接收端未解调","当前配置无法正常解调这条报文。",[],"error"):event("接收站更新数据","收到报文后，应用更新传感器读数。",[],"reply",data)],
+        code:["TX.LoRa_Init(channel, bandwidth, SF7)","RX.LoRa_Init(channel, bandwidth, "+(mode?"SF9":"SF7")+")","TX.Send("+JSON.stringify(data)+")","RX.OnPacket(UpdateReading)"].join("\n")};
+    }
+  },
+  tcp:{
+    tab:"TCP",group:"网络协议",title:"TCP 连接与字节流",
+    subtitle:"三次握手　/　确认与重传　/　应用自行组帧",
+    nodes:["TCP 客户端","TCP 服务端"],link:"TCP 连接",input:"应用消息",initial:"MOVE",modes:["正常传输","首次数据段丢失","一次写入分两次读取"],
+    note:"TCP 按序交付字节。应用的写入或读取边界可能与 TCP 段边界不同。",
+    build(mode,data){
+      const steps=[event("SYN","客户端请求建立 TCP 连接。",[0,1],"control"),event("SYN + ACK","服务端确认请求并回应同步。",[1,0],"control"),event("ACK","客户端确认，连接建立。",[0,1],"control")];
+      if(mode===1)steps.push(event("首次数据段丢失","数据没有到达服务端，发送端收不到这段的确认。",[0,1,0.6],"error",data),event("等待重传计时","示例通过重传计时到期检测丢失。",[],"control"));
+      steps.push(event(mode===1?"重传数据段":"发送数据","服务端收到有序字节流。",[0,1],"send",data),event("TCP 确认","接收端确认收到相应的字节。",[1,0],"reply","ACK"));
+      if(mode===2){
+        const [first,...rest]=Array.from(data);
+        steps.push(event("应用第一次读取","第一次读取先得到消息前半部分，解析器暂存。",[],"reply",first),event("应用第二次读取","剩余内容到达后，应用将两次读取内容合并。",[],"reply",rest.join("")));
+      }else steps.push(event("应用读取","应用从字节流读取数据。",[],"reply",data));
+      return {steps,code:["socket = TCP_Connect(host, port)","TCP_Write(socket, "+JSON.stringify(data)+")","while (bytes = TCP_Read(socket)):","    Feed_Application_Parser(bytes)","// 握手、ACK 和重传由 TCP 栈处理"].join("\n")};
+    }
+  },
+  udp:{
+    tab:"UDP",group:"网络协议",title:"UDP 数据报与乱序",
+    subtitle:"直接发送数据报　/　保留报文边界　/　应用判断新旧",
+    nodes:["采样设备","接收仪表"],link:"UDP 数据报",input:"采样内容",initial:"轮速 60",modes:["按顺序到达","丢失 #2","乱序到达"],
+    note:"编号属于应用数据。这个仪表按序号保留最新状态，旧样本迟到时可以忽略。",
+    build(mode,data){
+      const order=mode===2?[1,3,2]:[1,2,3],steps=[];
+      if(mode===2)steps.push(event("连续发出 #1、#2、#3","网络中 #2 延迟，接下来按实际到达顺序观察。",[],"control"));
+      for(const seq of order){
+        const lost=mode===1&&seq===2,stale=mode===2&&seq===2;
+        steps.push(event(lost?"数据报 #2 丢失":"数据报 #"+seq,lost?"接收端没看到 #2，UDP 层不自动重传。":stale?"#2 晚于 #3 到达，应用保留较新的 #3。":"一个完整数据报到达，仪表更新到样本 #"+seq+".",lost?[0,1,0.6]:[0,1],lost?"error":stale?"control":"send","#"+seq+"  "+data));
+      }
+      return {steps,code:["for (seq in [1, 2, 3]):","    UDP_Send({seq, data: "+JSON.stringify(data)+"})","ON_RECEIVE(packet):","    if (packet.seq > latest):","        latest = packet.seq; Update(packet.data)"].join("\n")};
+    }
+  },
+  http:{
+    tab:"HTTP",group:"网络协议",title:"HTTP 请求与响应",
+    subtitle:"客户端发起请求　/　方法与路径　/　状态码与响应体",
+    nodes:["浏览器","设备 HTTP 服务"],link:"HTTP",input:"设备返回值或设置值",initial:"60",modes:["GET 查询状态","POST 设置目标","访问不存在的路径"],
+    note:"HTTP 状态码描述请求处理结果。要确认电机已达到目标速度，应用还需读取实际轮速。",
+    build(mode,data){
+      const method=mode===1?"POST":"GET",path=mode===1?"/target":mode===2?"/unknown":"/speed";
+      const response=mode===1?"目标已接收":mode===2?"Not Found":data;
+      return {steps:[event(method+" "+path,"客户端主动发送方法与路径"+(mode===1?"，并提交请求体。":"。"),[0,1],"send",mode===1?data:""),event("服务端处理","设备服务根据路径"+(mode===1?"处理目标值。":"查找资源。"),[],"control"),event(mode===2?"404 Not Found":"200 OK","服务端把状态码与响应体返回给客户端。",[1,0],mode===2?"error":"reply",response)],
+        code:[mode===1?"response = HTTP_Post("+JSON.stringify(path)+", "+JSON.stringify(data)+")":"response = HTTP_Get("+JSON.stringify(path)+")","Show(response.status, response.body)"].join("\n")};
+    }
+  },
+  websocket:{
+    tab:"WebSocket",group:"网络协议",title:"WebSocket 持续双向通信",
+    subtitle:"HTTP/1.1 升级　/　连接保持　/　两端主动推送",
+    nodes:["网页控制台","机器人服务"],link:"WebSocket",input:"控制台发送内容",initial:"TARGET 60",modes:["连接并双向通信","断线后重连"],
+    note:"示例使用 HTTP/1.1 Upgrade 建立 WebSocket。建立后双方可主动发送消息。",
+    build(mode,data){
+      const steps=[event("请求升级","网页发出 HTTP/1.1 WebSocket 升级请求。",[0,1],"control","Upgrade: websocket"),event("101 Switching Protocols","服务端接受升级，双方开始使用 WebSocket。",[1,0],"control"),event("机器人主动推送","服务端推送当前轮速。",[1,0],"reply","RPM 58")];
+      if(mode)steps.push(event("连接断开","断线期间应用等待重连。",[],"error"),event("重新请求升级","网页建立新连接。",[0,1],"control","Upgrade"),event("服务端接受重连","新连接已建立。",[1,0],"control","101"));
+      steps.push(event("网页主动发消息","网页在现有连接上发送一条应用消息。",[0,1],"send",data),event("机器人再次推送","服务端继续送出最新状态。",[1,0],"reply","RPM 60"));
+      return {steps,code:["ws = WebSocket_Connect(url)","ws.OnMessage(UpdateUI)",...(mode?["ON_CLOSE: Reconnect()"]:[]),"ON_SEND: ws.Send("+JSON.stringify(data)+")"].join("\n")};
+    }
+  },
+  mqtt:{
+    tab:"MQTT",group:"网络协议",title:"MQTT 发布与订阅",
+    subtitle:"发布者　/　Broker　/　按主题分发",
+    nodes:["机器人","Broker","电脑","手机"],link:"MQTT",input:"发布的数据",initial:"60 RPM",modes:["两个终端订阅","手机订阅不同主题","手机中途退订"],
+    note:"本例使用 QoS 0，客户端连接已建立。Broker 根据主题匹配订阅者。",
+    build(mode,data){
+      const topic="robot/01/speed",phoneTopic=mode===1?"robot/01/battery":topic;
+      const steps=[event("电脑订阅轮速","电脑向 Broker 注册主题。",[2,1],"control",topic),event("手机订阅主题","手机订阅 "+phoneTopic+"。",[3,1],"control",phoneTopic)];
+      if(mode===2)steps.push(event("手机退订","Broker 移除手机对轮速主题的订阅。",[3,1],"control",topic));
+      steps.push(event("机器人发布轮速","发布者向 Broker 发送主题与应用数据。",[0,1],"send",data),event("按主题分发",mode===0?"电脑和手机主题均匹配，都收到数据。":"本次仅电脑订阅匹配。",mode===0?[[1,2],[1,3]]:[1,2],"broker",data));
+      return {steps,links:[[0,1,"发布"],[1,2,"订阅"],[1,3,"订阅"]],code:["PC.Subscribe("+JSON.stringify(topic)+")","Phone.Subscribe("+JSON.stringify(phoneTopic)+")",...(mode===2?["Phone.Unsubscribe("+JSON.stringify(topic)+")"]:[]),"Robot.Publish("+JSON.stringify(topic)+", "+JSON.stringify(data)+", QoS_0)"].join("\n")};
+    }
+  }
+};
+
+function mountTransport(root,lesson){
+  const $=id=>root.getElementById(id);
+  const canvas=$("diagram"),ctx=canvas.getContext("2d");
+  const {fitCanvas,label,line,dot,box,glowPath}=createBusPainter(canvas,1400,500);
+  const {send,reply,control,error,broker}=transportColors;
+  const nodeColors=[send,lesson.bus?reply:broker,lesson.bus?broker:reply,"#ff8ac5"];
+  const duration=1250, gap=650;
+  let plan=null,index=0,age=0,last=null,playing=false,stepping=false,wait=0,frame=null,previous=null;
+  let speed=1,completed=0;
+  $("title").textContent=lesson.title;
+  $("subtitle").textContent=lesson.subtitle;
+  $("note").textContent=lesson.note;
+  $("codeTitle").textContent=lesson.tab;
+  const mode=document.createElement("select"),value=document.createElement("input");
+  mode.id="scenario";value.id="payload";value.type="text";value.value=lesson.initial;value.maxLength=80;
+  lesson.modes.forEach((name,i)=>mode.append(new Option(name,String(i))));
+  for(const [caption,field] of [["演示场景",mode],[lesson.input,value]]){
+    const fieldLabel=document.createElement("label");
+    fieldLabel.append(caption,field);$("settings").append(fieldLabel);
+  }
+  function makePlan(){
+    const data=value.value.trim();
+    if(!data)throw new Error("请填写演示数据");
+    if(lesson.numeric&&(!/^\d+$/.test(data)||Number(data)>65535)){
+      throw new Error("寄存器值需为 0～65535 的整数");
+    }
+    if(lesson===transportLessons.tcp&&mode.value==="2"&&Array.from(data).length<2){
+      throw new Error("分两次读取需要至少两个字符");
+    }
+    return lesson.build(Number(mode.value),lesson.numeric?Number(data):data);
+  }
+  function status(text,isError=false){
+    $("status").textContent=text;$("status").dataset.error=String(isError);
+  }
+  function current(){return plan?.steps[index]||null;}
+  function render(){
+    const pending=current(), shown=(playing?pending:last)||pending;
+    const controlsLocked=Boolean(pending)||wait>0;
+    value.disabled=mode.disabled=controlsLocked;
+    $("send").disabled=controlsLocked;
+    $("pause").disabled=!controlsLocked;
+    $("pause").textContent=playing?"暂停":"继续";
+    $("step").disabled=playing&&stepping;
+    $("counter").textContent=plan?Math.min(index+1,plan.steps.length)+" / "+plan.steps.length+" 阶段 · 完成 "+completed+" 轮":"完成 "+completed+" 轮";
+    $("eventName").textContent=shown?.name||"准备发送";
+    $("eventDetail").textContent=shown?.detail||"选择场景后点击开始发送，或使用单步查看每一段流光。";
+    $("eventName").style.color=shown?transportColors[shown.type]:"";
+    const log=$("steps");log.replaceChildren();
+    for(const entry of plan?.steps.slice(0,index)||[]){
+      const chip=document.createElement("span");chip.textContent=entry.name;
+      chip.style.color=transportColors[entry.type];log.append(chip);
+    }
+    if(pending){
+      const chip=document.createElement("span");chip.className="current";chip.textContent=pending.name;log.append(chip);
+    }else if(!log.children.length){
+      const chip=document.createElement("span");chip.textContent="等待开始";log.append(chip);
+    }
+  }
+  function updateCode(){
+    try { $("code").textContent=(plan||makePlan()).code; }
+    catch(e){ $("code").textContent="// "+e.message; }
+  }
+  function start(single=false){
+    try {
+      if(!current()){
+        plan=makePlan();index=0;age=0;last=null;wait=0;
+      }
+      playing=true;stepping=single;
+      status(current().name,current().type==="error");updateCode();render();
+    }catch(e){status(e.message,true);}
+  }
+  function finishPhase(){
+    last=current();
+    index++;age=0;
+    if(!current()){
+      completed++;
+      if($("repeat").checked&&!stepping)wait=gap;
+      else playing=false;
+      const failed=plan.steps.some(item=>item.type==="error");
+      status(failed?"本轮演示完成 · 含异常阶段":"本轮演示完成",failed);
+    }else if(stepping){
+      playing=false;status("已暂停 · 下一步 "+current().name,last.type==="error");
+    }else status(current().name,current().type==="error");
+    stepping=false;render();
+  }
+  function pause(){
+    if(!current()&&!wait)return;
+    playing=!playing;
+    status(playing?(current()?.name||"等待下一轮"):"演示已暂停",playing&&current()?.type==="error");render();
+  }
+  function reset(){
+    plan=null;index=0;age=0;last=null;playing=false;stepping=false;wait=0;completed=0;
+    $("repeat").checked=false;
+    status("就绪");updateCode();render();
+  }
+  function draw(){
+    fitCanvas();ctx.fillStyle="#0d0e10";ctx.fillRect(0,0,1400,500);
+    let preview=plan;
+    if(!preview){try{preview=makePlan();}catch{}}
+    const visible=lesson.nodes.map((name,i)=>({name,i})).filter(({i})=>!preview?.hide?.includes(i));
+    const centers=new Map(visible.map(({i},n)=>[i,visible.length===1?700:200+n*1000/(visible.length-1)]));
+    const middle=205,half=130;
+    const links=preview?.links||visible.slice(1).map(({i},n)=>[visible[n].i,i,lesson.link]);
+    const pending=current(), shown=playing&&pending?pending:last||pending;
+    const routes=shown?.route?.length?(Array.isArray(shown.route[0])?shown.route:[shown.route]):[];
+    const color=transportColors[shown?.type]||send;
+    const progress=shown===pending&&pending?Math.min(age/duration,1):1;
+    const busY=[325,350];
+    function linkPath(from,to){
+      const a=centers.get(from),b=centers.get(to), sign=Math.sign(b-a);
+      const intervening=[...centers.values()].some(x=>x>Math.min(a,b)&&x<Math.max(a,b));
+      if(intervening)return [[a,middle-55],[a,86],[b,86],[b,middle-55]];
+      return [[a+half*sign,middle],[b-half*sign,middle]];
+    }
+    if(lesson.bus){
+      for(const [n,y] of busY.entries()){
+        line([[70,y],[1330,y]],"#a8a9ac",3);
+        label(n?"B":"A",62,y,19,"#d1d4d8","right");
+        for(const x of centers.values()){
+          const offset=n?14:-14;
+          line(busBranch(x,n),"#777b81",2.5);
+          dot(x+offset,y,"#a8a9ac",4);
+        }
+      }
+    }else for(const [from,to,name] of links){
+      const a=centers.get(from),b=centers.get(to);
+      if(!Number.isFinite(a)||!Number.isFinite(b))continue;
+      if(lesson.wireless)ctx.setLineDash([9,10]);
+      const path=linkPath(from,to);
+      line(path,"#777b81",3);
+      ctx.setLineDash([]);
+      label(name,(a+b)/2,path.length>2?65:middle-25,visible.length>=4?16:21,"#a5a8b0");
+    }
+    for(const {name,i} of visible){
+      const x=centers.get(i), transmitting=routes.some(path=>path[0]===i);
+      const receiving=routes.some(path=>path.at(-1)===i);
+      const arrived=receiving&&shown?.type!=="error"&&progress>=1;
+      box(x-half,middle-55,2*half,110,arrived?color:transmitting&&progress<1?nodeColors[i]:nodeColors[i]+"99",arrived||transmitting&&progress<1);
+      label(name,x,middle-9,visible.length>=4?25:30,nodeColors[i]);
+      const state=arrived?"已到达":transmitting&&progress<1?"发送中":receiving&&progress<1?"等待到达":"就绪";
+      label(state,x,middle+26,19,arrived?color:"#a5a8b0");
+    }
+    function busBranch(x,n){
+      if(!n)return [[x-14,middle+55],[x-14,busY[0]]];
+      return [[x+14,middle+55],[x+14,busY[0]-7],[x+21,busY[0]],[x+14,busY[0]+7],[x+14,busY[1]]];
+    }
+    if(shown&&progress<1){
+      for(const route of routes){
+        const [from,to,limit]=route;
+        const a=centers.get(from), b=centers.get(to);
+        if(lesson.bus){
+          for(const n of busY.keys()){
+            glowPath([...busBranch(a,n),...busBranch(b,n).reverse()],color,progress);
+          }
+        }else{
+          const hops=route.filter(Number.isInteger);
+          const position=progress*(hops.length-1);
+          const hop=Math.min(hops.length-2,Math.floor(position));
+          const sender=hops[hop],receiver=hops[hop+1];
+          const path=linkPath(sender,receiver);
+          const head=glowPath(path,color,(position-hop)*(Number.isInteger(limit)?1:limit??1));
+          if(head&&path.length===2)label(centers.get(receiver)>centers.get(sender)?"→":"←",head[0],middle+23,23,color);
+        }
+      }
+    }
+    if(shown){
+      label(shown.name,700,400,29,color);
+      if(shown.payload){
+        const parts=Array.from(shown.payload);
+        label(parts.length>56?parts.slice(0,55).join("")+"…":shown.payload,700,445,24,color);
+      }
+      if(shown.type==="error"&&last===shown)label("异常",700,354,19,error);
+    }else label(lesson.link,700,400,23,control);
+  }
+  function animate(now){
+    const dt=previous===null?0:Math.min(80,now-previous);
+    previous=now;
+    if(playing){
+      if(current()){
+        age+=dt*speed;
+        if(age>=duration)finishPhase();
+      }else if(wait>0){
+        wait-=dt*speed;
+        if(wait<=0){wait=0;start();}
+      }
+    }
+    draw();frame=requestAnimationFrame(animate);
+  }
+  for(const field of [mode,value]){
+    field.addEventListener("input",()=>{
+      plan=null;index=0;last=null;status("就绪");updateCode();render();
+    });
+  }
+  $("send").addEventListener("click",()=>start());
+  $("step").addEventListener("click",()=>{if(!playing||!stepping)start(true);});
+  $("pause").addEventListener("click",pause);
+  $("reset").addEventListener("click",reset);
+  $("repeat").addEventListener("change",()=>{
+    if(!$("repeat").checked&&wait>0){wait=0;playing=false;render();}
+  });
+  $("showCode").addEventListener("change",()=>{
+    const visible=$("showCode").checked;
+    $("codePanel").hidden=!visible;$("visualLayout").classList.toggle("with-code",visible);updateCode();
+  });
+  $("speed").addEventListener("input",()=>{speed=Number($("speed").value);$("speedValue").textContent=speed+"×";});
+  function handleKeydown(event){
+    if(event.composedPath()[0].matches("input,select,button,textarea")||event.ctrlKey||event.altKey||event.metaKey)return;
+    if(event.code==="Space"){event.preventDefault();pause();}
+    if(event.key==="ArrowRight"){event.preventDefault();$("step").click();}
+  }
+  reset();
+  return {
+    activate(){if(frame===null){previous=null;frame=requestAnimationFrame(animate);}},
+    deactivate(){
+      if(playing&&(current()||wait))pause();
+      if(frame!==null)cancelAnimationFrame(frame);
+      frame=null;previous=null;
+    },
+    handleKeydown
+  };
+}
+
 // Keep each experiment's state while freezing its animation when it is hidden.
 const moduleDefinitions={
   uart:mountUART,
@@ -2204,6 +2646,26 @@ const moduleDefinitions={
   spi:mountSPI,
   can:mountCAN
 };
+for(const [key,lesson] of Object.entries(transportLessons)){
+  moduleDefinitions[key]=root=>mountTransport(root,lesson);
+  const host=document.createElement("div");
+  host.id="module-"+key;host.className="module";host.hidden=true;
+  document.querySelector("body").insertBefore(host,document.getElementById("uart-template"));
+}
+const groups=document.getElementById("protocolGroups");
+for(const group of new Set(Object.values(transportLessons).map(lesson=>lesson.group))){
+  const select=document.createElement("select");
+  select.dataset.group=group;
+  select.append(new Option("请选择",""));
+  for(const [key,lesson] of Object.entries(transportLessons)){
+    if(lesson.group===group)select.append(new Option(lesson.tab,key));
+  }
+  const label=document.createElement("label");label.append(group,select);groups.append(label);
+  select.addEventListener("change",()=>{
+    if(select.value)openModule(select.value);
+    else select.value=transportLessons[activeKey]?.group===group?activeKey:"";
+  });
+}
 const modules={};
 let activeKey=null;
 function openModule(key, focus=false) {
@@ -2215,7 +2677,7 @@ function openModule(key, focus=false) {
   const host=document.getElementById("module-"+key);
   if(!modules[key]){
     const root=host.attachShadow({mode:"open"});
-    const template=document.getElementById(key+"-template");
+    const template=document.getElementById((transportLessons[key]?"lesson-transport":key)+"-template");
     if(template.dataset.baseStyle){
       const style=document.getElementById(template.dataset.baseStyle+"-template").content.querySelector("style");
       root.append(style.cloneNode(true));
@@ -2228,8 +2690,11 @@ function openModule(key, focus=false) {
   for(const tab of document.querySelectorAll("[data-module]")){
     const selected=tab.dataset.module===key;
     tab.setAttribute("aria-selected",String(selected));
-    tab.tabIndex=selected?0:-1;
+    tab.tabIndex=selected||(!document.querySelector('[data-module="'+key+'"]')&&tab.dataset.module==="uart")?0:-1;
     if(selected&&focus)tab.focus();
+  }
+  for(const select of groups.querySelectorAll("select")){
+    select.value=select.dataset.group===transportLessons[key]?.group?key:"";
   }
   modules[key].activate();
 }
@@ -2239,9 +2704,9 @@ for(const tab of document.querySelectorAll("[data-module]")){
     if(event.key!=="ArrowLeft"&&event.key!=="ArrowRight")return;
     event.preventDefault();
     event.stopPropagation();
-    const keys=Object.keys(moduleDefinitions);
+    const keys=Array.from(document.querySelectorAll("[data-module]"),tab=>tab.dataset.module);
     const offset=event.key==="ArrowRight"?1:-1;
-    openModule(keys[(keys.indexOf(activeKey)+offset+keys.length)%keys.length],true);
+    openModule(keys[(keys.indexOf(tab.dataset.module)+offset+keys.length)%keys.length],true);
   });
 }
 document.addEventListener("keydown",event=>{
