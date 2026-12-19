@@ -31,6 +31,7 @@
     <div class="tabs" role="tablist" aria-label="通信方式">
       <button id="tab-uart" role="tab" aria-selected="true" aria-controls="module-uart" data-module="uart">UART</button>
       <button id="tab-i2c" role="tab" aria-selected="false" aria-controls="module-i2c" data-module="i2c" tabindex="-1">I²C</button>
+      <button id="tab-spi" role="tab" aria-selected="false" aria-controls="module-spi" data-module="spi" tabindex="-1">SPI</button>
     </div>
     <button id="fullscreen">全屏演示</button>
     <span id="fullscreenHint" role="status" hidden></span>
@@ -38,6 +39,7 @@
 </header>
 <div id="module-uart" class="module" role="tabpanel" aria-labelledby="tab-uart"></div>
 <div id="module-i2c" class="module" role="tabpanel" aria-labelledby="tab-i2c" hidden></div>
+<div id="module-spi" class="module" role="tabpanel" aria-labelledby="tab-spi" hidden></div>
 
 <!-- Each visual simulator has its own DOM and scoped styles. -->
 <template id="uart-template">
@@ -285,6 +287,68 @@
     </section>
   </div>
   <div class="info"><span>蓝色 SDA 请求　设备识别色 SDA 应答　黄色 SCL 时钟</span><span>总线连接与教学事务模型 · 示意省略供电和上拉电阻　　<strong>空格 暂停 / 继续　→ 单步</strong></span></div>
+</main>
+</template>
+<template id="spi-template" data-base-style="i2c">
+<style>
+  canvas { aspect-ratio:1400/565; }
+  .device-row { grid-template-columns:minmax(90px,1fr) minmax(100px,1.3fr) minmax(65px,.8fr) auto; }
+  .spi-device-name { display:grid; gap:2px; }
+  .spi-device-name small { color:var(--muted); font-size:11px; }
+  .device-row label { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:5px; }
+  .device-row .device-state { grid-column:1/-1; }
+  .device-row input[type="checkbox"] { width:14px; height:14px; }
+  .device-row.selected { border-color:var(--device-color); }
+  #pollDevices { border-color:#478d8e; color:var(--blue); }
+  #targetHint { color:var(--muted); font-size:12px; }
+  @media(max-width:480px) { .device-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } .device-row .actions { justify-content:flex-start; } }
+  @media(min-width:851px) and (max-height:900px) { canvas { max-width:calc((100vh - 465px) * 2.48); } }
+</style>
+<main>
+  <header>
+    <div><h1>SPI 总线通信</h1><p class="subtitle">同步串行通信　/　独立片选　/　全双工交换</p></div>
+  </header>
+  <section class="stage" aria-label="SPI 共享总线和片选动态示意图">
+    <div class="stage-top"><span id="status" role="status" aria-live="polite">等待主机选择设备</span><span id="configuration">1 MHz · MODE 0 · MSB 优先</span></div>
+    <div class="visual-layout" id="visualLayout">
+      <canvas id="diagram" width="1400" height="565" aria-label="MCU A 与 SPI 外设共用 SCLK、MOSI 和 MISO，每个设备具有独立片选线">主机通过独立 CS 选择设备，并通过共享时钟和数据线通信。</canvas>
+      <aside class="code-panel" id="codePanel" hidden>
+        <h2>SPI 通用伪代码</h2>
+        <div class="code-card"><h3>MCU A · 主机</h3><pre id="masterCode"></pre></div>
+        <div class="code-card"><h3 id="slaveCodeTitle">从设备 · 片选</h3><pre id="slaveCode"></pre></div>
+        <p class="code-help">每个字节交换 8 个时钟。响应内容由教学模型预置，具体器件命令按实际手册定义。</p>
+      </aside>
+    </div>
+    <div id="steps" class="log" aria-label="SPI 数据交换过程"><span>等待片选拉低</span></div>
+    <div class="toolbar">
+      <button id="send" class="primary">发送数据</button>
+      <button id="pause" disabled>暂停</button>
+      <button id="step" disabled>单步</button>
+      <button id="reset">清空 / 复位</button>
+      <label><input id="repeat" type="checkbox">连续发送</label>
+      <label><input id="showCode" type="checkbox" aria-controls="codePanel">显示伪代码</label>
+      <label class="speed">演示速度 <input id="speed" type="range" min="0.25" max="3" step="0.25" value="1"><output id="speedValue">1×</output></label>
+    </div>
+  </section>
+  <div class="panels">
+    <section class="panel">
+      <div class="panel-head"><h2>MCU A · 主机</h2><span class="mono" id="summary">事务 0 · 字节 0</span></div>
+      <div class="form">
+        <label>通信频率 <select id="frequency"><option value="100000">100 kHz</option><option value="1000000" selected>1 MHz</option><option value="4000000">4 MHz</option><option value="8000000">8 MHz</option></select></label>
+        <label>SPI 模式 <select id="mode"><option value="0">MODE 0</option><option value="1">MODE 1</option><option value="2">MODE 2</option><option value="3">MODE 3</option></select></label>
+        <label class="wide">MOSI 发送数据（HEX）<input id="payload" type="text" value="9F 00 00 00" spellcheck="false"></label>
+      </div>
+      <p id="targetHint"></p>
+      <div class="receive"><small>MISO 接收缓冲区 · HEX</small><output id="received">—</output><small id="receiveSource">应答来源 · 等待接收</small></div>
+    </section>
+    <section class="panel devices">
+      <div class="panel-head"><h2>共享总线上的 SPI 设备</h2><button id="addDevice" class="small">＋ 添加设备</button></div>
+      <div id="deviceList" class="device-list"></div>
+      <div class="examples"><button class="small" id="conflictPreset">同时拉低多个 CS</button><button class="small" id="release">释放全部 CS</button><button class="small" id="restore">恢复默认设备</button><button class="small" id="pollDevices">依次访问设备</button></div>
+      <div class="poll-results" id="pollResults" hidden aria-live="polite"></div>
+    </section>
+  </div>
+  <div class="info"><span>蓝色 MOSI　设备识别色 MISO　黄色 SCLK　独立 CS 低电平有效</span><span>课堂数据交换模型 · 释放片选后 MISO 为高阻　　<strong>空格 暂停 / 继续　→ 单步</strong></span></div>
 </main>
 </template>
 <script>
@@ -635,6 +699,54 @@ function mountUART(root) {
   return {activate,deactivate,handleKeydown};
 }
 
+function createBusPainter(canvas, WIDTH, HEIGHT) {
+  const ctx=canvas.getContext("2d");
+  function fitCanvas(){
+    const bounds=canvas.getBoundingClientRect(),ratio=Math.min(window.devicePixelRatio||1,3);
+    const w=Math.max(1,Math.round(bounds.width*ratio)),h=Math.max(1,Math.round(bounds.height*ratio));
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+    ctx.setTransform(w/WIDTH,0,0,h/HEIGHT,0,0);
+  }
+  function label(text,x,y,size,color="#f2f4f6",align="center",weight=600){
+    ctx.fillStyle=color;ctx.font=weight+" "+size+"px 'Microsoft YaHei','Segoe UI',sans-serif";ctx.textAlign=align;ctx.textBaseline="middle";
+    ctx.fillText(text,x,y);
+  }
+  function line(points,color,width=4){
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap="round";ctx.lineJoin="round";
+    ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();
+  }
+  function dot(x,y,color,radius=5){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();}
+  function box(x,y,w,h,color,glow=false){
+    ctx.save();ctx.strokeStyle=color;ctx.lineWidth=4;if(glow){ctx.shadowColor=color;ctx.shadowBlur=16;}
+    ctx.beginPath();ctx.roundRect(x,y,w,h,16);ctx.stroke();ctx.restore();
+  }
+  function glowPath(points,color,progress){
+    const lengths=points.slice(1).map((point,i)=>Math.hypot(point[0]-points[i][0],point[1]-points[i][1]));
+    const distance=lengths.reduce((a,b)=>a+b,0);
+    if(distance<=0)return;
+    function pointAt(offset){
+      let remaining=Math.max(0,Math.min(distance,offset));
+      for(let i=0;i<lengths.length;i++){
+        if(remaining<=lengths[i]||i===lengths.length-1){
+          const [x,y]=points[i], [nx,ny]=points[i+1], fraction=lengths[i]?remaining/lengths[i]:0;
+          return [x+(nx-x)*fraction,y+(ny-y)*fraction];
+        }
+        remaining-=lengths[i];
+      }
+      return points.at(-1);
+    }
+    const head=distance*Math.max(0,Math.min(1,progress));
+    ctx.save();ctx.shadowColor=color;ctx.shadowBlur=18;
+    for(let i=0;i<10;i++){
+      const at=head-(9-i)*7;if(at<0)continue;
+      ctx.globalAlpha=(i+1)/10;line([pointAt(Math.max(0,at-8)),pointAt(at)],color,6);
+    }
+    ctx.globalAlpha=1;const [x,y]=pointAt(head);dot(x,y,color,5.5);ctx.shadowBlur=0;dot(x,y,"#ffffff",2.5);
+    ctx.restore();
+  }
+  return {fitCanvas,label,line,dot,box,glowPath};
+}
+
 function mountI2C(root) {
   const $ = id => root.getElementById(id);
   const canvas = $("diagram");
@@ -981,25 +1093,7 @@ function mountI2C(root) {
   }
 
   // Canvas bus diagram. Both SDA and SCL branches are physically shared.
-  function fitCanvas(){
-    const bounds=canvas.getBoundingClientRect(),ratio=Math.min(window.devicePixelRatio||1,3);
-    const w=Math.max(1,Math.round(bounds.width*ratio)),h=Math.max(1,Math.round(bounds.height*ratio));
-    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
-    ctx.setTransform(w/WIDTH,0,0,h/HEIGHT,0,0);
-  }
-  function label(text,x,y,size,color="#f2f4f6",align="center",weight=600){
-    ctx.fillStyle=color;ctx.font=weight+" "+size+"px 'Microsoft YaHei','Segoe UI',sans-serif";ctx.textAlign=align;ctx.textBaseline="middle";
-    ctx.fillText(text,x,y);
-  }
-  function line(points,color,width=4){
-    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap="round";ctx.lineJoin="round";
-    ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();
-  }
-  function dot(x,y,color,radius=5){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();}
-  function box(x,y,w,h,color,glow=false){
-    ctx.save();ctx.strokeStyle=color;ctx.lineWidth=4;if(glow){ctx.shadowColor=color;ctx.shadowBlur=16;}
-    ctx.beginPath();ctx.roundRect(x,y,w,h,16);ctx.stroke();ctx.restore();
-  }
+  const {fitCanvas,label,line,dot,box,glowPath}=createBusPainter(canvas,WIDTH,HEIGHT);
   function locations(){
     const count=devices.length,width=count===4?195:230,left=440,right=1290;
     return devices.map((device,i)=>{
@@ -1009,30 +1103,6 @@ function mountI2C(root) {
   }
   function sdaBranch(x,sda,scl,chipTop){
     return [[x,sda],[x,scl-9],[x+6.36,scl-6.36],[x+9,scl],[x+6.36,scl+6.36],[x,scl+9],[x,chipTop]];
-  }
-  function glowPath(points,color,progress){
-    const lengths=points.slice(1).map((point,i)=>Math.hypot(point[0]-points[i][0],point[1]-points[i][1]));
-    const distance=lengths.reduce((a,b)=>a+b,0);
-    if(distance<=0)return;
-    function pointAt(offset){
-      let remaining=Math.max(0,Math.min(distance,offset));
-      for(let i=0;i<lengths.length;i++){
-        if(remaining<=lengths[i]||i===lengths.length-1){
-          const [x,y]=points[i], [nx,ny]=points[i+1], fraction=lengths[i]?remaining/lengths[i]:0;
-          return [x+(nx-x)*fraction,y+(ny-y)*fraction];
-        }
-        remaining-=lengths[i];
-      }
-      return points.at(-1);
-    }
-    const head=distance*Math.max(0,Math.min(1,progress));
-    ctx.save();ctx.shadowColor=color;ctx.shadowBlur=18;
-    for(let i=0;i<10;i++){
-      const at=head-(9-i)*7;if(at<0)continue;
-      ctx.globalAlpha=(i+1)/10;line([pointAt(Math.max(0,at-8)),pointAt(at)],color,6);
-    }
-    ctx.globalAlpha=1;const [x,y]=pointAt(head);dot(x,y,color,5.5);ctx.shadowBlur=0;dot(x,y,"#ffffff",2.5);
-    ctx.restore();
   }
   function draw(){
     fitCanvas();ctx.fillStyle="#0d0e10";ctx.fillRect(0,0,WIDTH,HEIGHT);
@@ -1162,10 +1232,433 @@ function mountI2C(root) {
   return {activate,deactivate,handleKeydown};
 }
 
+function mountSPI(root) {
+  const $=id=>root.getElementById(id);
+  const canvas=$("diagram"),ctx=canvas.getContext("2d");
+  const WIDTH=1400,HEIGHT=565;
+  const {fitCanvas,label,line,dot,box,glowPath}=createBusPainter(canvas,WIDTH,HEIGHT);
+  const BLUE="#37ebff",YELLOW="#ffce66",RED="#ff717c";
+  const colors=["#c193ff","#baff59","#ff8ac5","#80a5ff"];
+  const hexByte=value=>value.toString(16).padStart(2,"0").toUpperCase();
+  const hex=values=>values.map(hexByte).join(" ");
+  const literal=values=>"["+values.map(value=>"0x"+hexByte(value)).join(", ")+"]";
+  let devices=[],chosen=new Set(),transaction=null,running=false,paused=false,stepping=false;
+  let speed=1,previousTime=null,animationFrame=null,repeatWait=0,history=[];
+  let received=[],total=0,exchanged=0,masterReply=null,lastStatus="等待主机选择设备",lastError=false;
+  let poll=null,pollResults=[],pollCode=null;
+  function device(cs,name,miso,response){
+    return {cs,name,miso,response,color:colors[cs],state:"CS HIGH · 未选中",indicator:"idle",rx:[]};
+  }
+  function defaults(){
+    devices=[device(0,"OLED 屏幕",false,""),device(1,"Flash 存储器",true,"FF EF 40 18")];
+    chosen=new Set([1]);
+  }
+  function message(text,error=false){
+    lastStatus=text;lastError=error;
+    $("status").textContent=text;$("status").dataset.error=String(error);
+  }
+  function parseHex(text,allowEmpty=false){
+    const compact=text.replace(/\s+/g,"");
+    if(!compact&&allowEmpty)return [];
+    if(!/^(?:[\da-fA-F]{2}){1,16}$/.test(compact))throw new Error("输入需要 1～16 个完整 HEX 字节");
+    return compact.match(/../g).map(value=>parseInt(value,16));
+  }
+  function inputPlan(){
+    const targets=devices.filter(item=>chosen.has(item.cs));
+    if(!targets.length)throw new Error("请先选择一个 SPI 设备");
+    return {
+      frequency:Number($("frequency").value),mode:Number($("mode").value),bytes:parseHex($("payload").value),
+      targets,drivers:targets.filter(item=>item.miso).map(item=>({device:item,bytes:parseHex(item.response,true)}))
+    };
+  }
+  function updateCode(){
+    try{
+      const plan=inputPlan(),cs=plan.targets.map(item=>"CS"+item.cs);
+      const init="SPI_Init("+plan.frequency+", MODE_"+plan.mode+", MSB_FIRST);";
+      const data="tx = "+literal(plan.bytes)+";";
+      const instructions=pollCode
+        ? ["ON_POLL:","    for (cs in ["+pollCode.map(pin=>"CS"+pin).join(", ")+"]):","        CS_Low(cs);","        rx = SPI_Transfer(tx);","        CS_High(cs);","// 当前片选 "+cs.join("、")]
+        : ["ON_SEND:","    "+cs.map(name=>name+" = LOW;").join("  "),"    rx = SPI_Transfer(tx);","    "+cs.map(name=>name+" = HIGH;").join("  ")];
+      $("masterCode").textContent=[init,data,"",...instructions].join("\n");
+      const single=plan.targets.length===1?plan.targets[0]:null;
+      $("slaveCodeTitle").textContent=single?single.name+" · CS"+single.cs:"多个设备 · 同时片选";
+      $("slaveCodeTitle").style.color=single?single.color:RED;
+      if(single){
+        const driver=plan.drivers[0];
+        const response=driver?plan.bytes.map((_,index)=>driver.bytes[index]??0xFF):[];
+        $("slaveCode").textContent=[
+          "ON_CS_LOW:",
+          "    "+(driver?"reply = "+literal(response)+";":"MISO = HIGH_Z;"),
+          "    while (CS == LOW):",
+          "        byte = SPI_Receive();",
+          driver?"        SPI_Reply_Next_Byte();":"        Process_Data(byte);",
+          "ON_CS_HIGH:",
+          "    MISO = HIGH_Z;"
+        ].join("\n");
+      }else{
+        $("slaveCode").textContent="// 多个 CS 同时为 LOW\n// 被选中的设备同时接收 MOSI\n"+(plan.drivers.length>1?"// 多个 MISO 输出会发生总线争用":"// 当前只有 "+plan.drivers.length+" 个 MISO 输出");
+      }
+    }catch(error){
+      $("masterCode").textContent="// "+error.message;
+      $("slaveCodeTitle").textContent="从设备 · 片选";$("slaveCodeTitle").style.color="";
+      $("slaveCode").textContent="// 等待有效通信参数";
+    }
+  }
+  function select(cs){
+    if(running)return;
+    chosen=new Set([cs]);pollCode=null;
+    renderDevices();updateControls();updateCode();
+    message("已选择 CS"+cs+"，发送时将拉低该片选");
+  }
+  function renderDevices(){
+    const list=$("deviceList");list.replaceChildren();
+    for(const item of devices){
+      const row=document.createElement("div");row.className="device-row"+(chosen.has(item.cs)?" selected":"");
+      row.style.setProperty("--device-color",item.color);
+      const heading=document.createElement("div");heading.className="spi-device-name";
+      const name=document.createElement("strong");name.textContent=item.name;
+      const cs=document.createElement("small");cs.textContent="CS"+item.cs;heading.append(name,cs);
+      const response=document.createElement("input");response.type="text";response.value=item.response;
+      response.placeholder="预置 MISO 字节";response.setAttribute("aria-label",item.name+" 返回数据");response.disabled=running||!item.miso;
+      response.addEventListener("input",()=>{item.response=response.value;pollCode=null;updateCode();});
+      const miso=document.createElement("label");
+      const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.checked=item.miso;checkbox.disabled=running;
+      checkbox.setAttribute("aria-label",item.name+" 启用 MISO");
+      checkbox.addEventListener("change",()=>{item.miso=checkbox.checked;response.disabled=!item.miso;pollCode=null;updateCode();});
+      miso.append(checkbox,"MISO");
+      const actions=document.createElement("div");actions.className="actions";
+      const choose=document.createElement("button");choose.className="small";choose.textContent=chosen.has(item.cs)?"已选择":"选择";choose.disabled=running;
+      choose.addEventListener("click",()=>select(item.cs));
+      const remove=document.createElement("button");remove.className="small danger";remove.textContent="移除";remove.disabled=running;
+      remove.addEventListener("click",()=>{
+        devices=devices.filter(other=>other!==item);chosen.delete(item.cs);pollCode=null;renderDevices();updateControls();updateCode();
+      });
+      actions.append(choose,remove);
+      const state=document.createElement("span");state.id="state-"+item.cs;state.className="device-state";state.textContent=item.state;
+      row.append(heading,response,miso,actions,state);list.append(row);
+    }
+    if(!devices.length){const hint=document.createElement("p");hint.className="mono";hint.textContent="添加设备后即可分配独立片选线。";list.append(hint);}
+    renderDeviceStatus();
+  }
+  function renderDeviceStatus(){
+    for(const item of devices){
+      const output=$("state-"+item.cs);if(!output)continue;
+      output.textContent=item.state;output.className="device-state "+item.indicator;
+    }
+  }
+  function renderMasterReply(){
+    const source=$("receiveSource");source.replaceChildren(document.createTextNode("应答来源 · "));
+    const output=$("received");output.textContent=hex(received)||"—";
+    output.style.color=masterReply?.device?.color||"";
+    if(!masterReply){source.append("等待接收");return;}
+    const span=document.createElement("span");
+    span.style.color=masterReply.error?RED:masterReply.device?.color||"#a5a8b0";
+    span.textContent=masterReply.device?masterReply.device.name+" · CS"+masterReply.device.cs+" · "+masterReply.value:masterReply.value;
+    source.append(span);
+  }
+  function renderPollResults(){
+    const container=$("pollResults");container.replaceChildren();container.hidden=!poll&&!pollResults.length;
+    if(container.hidden)return;
+    const heading=document.createElement("small");heading.textContent=poll?"第 "+poll.round+" 轮 · "+(poll.index+1)+"/"+poll.items.length:"本轮访问结果";
+    container.append(heading);
+    for(const result of pollResults){
+      const chip=document.createElement("span");chip.style.color=result.color;chip.textContent=result.name+" · "+result.value;container.append(chip);
+    }
+  }
+  function updateControls(){
+    for(const id of ["frequency","mode","payload","conflictPreset","release","restore"])$(id).disabled=running;
+    $("addDevice").disabled=running||devices.length>=4;
+    $("send").disabled=running;
+    $("pause").disabled=!running;$("pause").textContent=paused?"继续":"暂停";
+    $("step").disabled=(!transaction&&!(poll&&running))||(stepping&&!paused);
+    $("repeat").disabled=running&&!$("repeat").checked;
+    $("pollDevices").disabled=running||!devices.length;
+    const frequency=Number($("frequency").value);
+    $("configuration").textContent=(frequency>=1000000?frequency/1000000+" MHz":frequency/1000+" kHz")+" · MODE "+$("mode").value+" · MSB 优先";
+    $("summary").textContent="事务 "+total+" · 字节 "+exchanged;
+    $("targetHint").textContent=chosen.size?"目标："+devices.filter(item=>chosen.has(item.cs)).map(item=>"CS"+item.cs+" "+item.name).join("、"):"请选择设备";
+    renderMasterReply();renderDeviceStatus();renderPollResults();
+  }
+  const duration=phase=>phase.kind==="exchange"?1150:520;
+  function currentPhase(){return transaction?.phases[transaction.index]||null;}
+  function showSteps(){
+    const log=$("steps");log.replaceChildren();
+    for(const entry of history){
+      const chip=document.createElement("span");chip.textContent=entry.text;
+      if(entry.color){chip.style.color=entry.color;chip.style.borderColor=entry.color;}log.append(chip);
+    }
+    if(transaction){
+      const chip=document.createElement("span");chip.textContent=currentPhase().label;chip.className="current";log.append(chip);
+    }
+    if(!log.children.length){const chip=document.createElement("span");chip.textContent="等待片选拉低";log.append(chip);}
+  }
+  function phaseStatus(){
+    const phase=currentPhase();if(!phase)return;
+    const plan=transaction.plan;
+    if(phase.kind==="select")message(phase.label+" · "+(plan.targets.length===1?"选中 "+plan.targets[0].name:"多个设备将同时接收"),plan.targets.length>1);
+    else if(phase.kind==="exchange"){
+      const multiple=plan.targets.length>1?" · 多个 CS 有效":"";
+      message(phase.label+multiple+(plan.drivers.length>1?" · MISO 争用":plan.drivers.length===1?" · MOSI / MISO 同步交换":" · MISO 高阻"),plan.drivers.length>1);
+    }else message(phase.label+" · 结束本次交换");
+    showSteps();renderDeviceStatus();
+  }
+  function start(){
+    if(running)return;
+    try{
+      const plan=inputPlan();
+      if(!poll){pollResults=[];pollCode=null;}
+      const cs=plan.targets.map(item=>"CS"+item.cs).join(" / ");
+      const phases=[{kind:"select",label:cs+" LOW"},...plan.bytes.map((byte,index)=>({kind:"exchange",label:"MOSI "+hexByte(byte),byte,index})),{kind:"release",label:cs+" HIGH"}];
+      devices.forEach(item=>{item.rx=[];item.indicator="idle";item.state="CS HIGH · 未选中";});
+      received=[];history=[];masterReply=null;
+      transaction={plan,phases,index:0,age:0,asserted:false};
+      running=true;paused=false;stepping=false;total++;
+      renderDevices();updateControls();phaseStatus();updateCode();
+    }catch(error){poll=null;running=false;message(error.message,true);updateControls();}
+  }
+  function startPoll(){
+    if(running||!devices.length)return;
+    try{
+      parseHex($("payload").value);
+      for(const item of devices.filter(item=>item.miso))parseHex(item.response,true);
+      const items=devices.map(item=>item.cs);
+      poll={items,index:0,round:1};pollResults=[];pollCode=items.slice();
+      chosen=new Set([items[0]]);start();
+    }catch(error){message(error.message,true);}
+  }
+  function finishPoll(){
+    const success=pollResults.filter(result=>!result.error).length;
+    poll=null;running=false;paused=false;stepping=false;
+    message("依次访问完成 · "+success+"/"+pollResults.length+" 个设备",success!==pollResults.length);
+    renderDevices();updateControls();updateCode();
+  }
+  function startNext(){
+    if(poll){
+      if(poll.index+1<poll.items.length)poll.index++;
+      else if($("repeat").checked){poll.index=0;poll.round++;pollResults=[];}
+      else{finishPoll();return;}
+      chosen=new Set([poll.items[poll.index]]);
+    }
+    running=false;start();
+  }
+  function completePhase(){
+    const stopAfter=stepping;stepping=false;
+    const phase=currentPhase(),plan=transaction.plan;
+    if(phase.kind==="select"){
+      transaction.asserted=true;
+      for(const item of plan.targets){item.indicator="selected";item.state="CS LOW · 已选中";}
+      history.push({text:phase.label,color:YELLOW});
+    }else if(phase.kind==="exchange"){
+      exchanged++;
+      for(const item of plan.targets){item.rx.push(phase.byte);item.state="接收 "+hex(item.rx);}
+      let responseLabel="MISO 高阻",replyColor=BLUE;
+      if(plan.drivers.length===1){
+        const driver=plan.drivers[0],value=driver.bytes[phase.index]??0xFF;
+        received.push(value);masterReply={device:driver.device,value:hexByte(value),error:false};
+        driver.device.state="收 "+hexByte(phase.byte)+" / 发 "+hexByte(value);
+        responseLabel="MISO "+hexByte(value);replyColor=driver.device.color;
+      }else if(plan.drivers.length>1){
+        masterReply={device:null,value:"多个设备驱动 MISO",error:true};
+        for(const driver of plan.drivers){driver.device.indicator="error";driver.device.state="MISO 争用";}
+        responseLabel="MISO 冲突";replyColor=RED;
+      }else masterReply={device:null,value:"无 MISO 输出 · 高阻",error:false};
+      history.push({text:phase.label+" / "+responseLabel,color:replyColor});
+    }else{
+      transaction.asserted=false;
+      for(const item of plan.targets){item.state=plan.drivers.length>1&&item.miso?"CS HIGH · 曾发生争用":"CS HIGH · 已释放";item.indicator=plan.drivers.length>1&&item.miso?"error":"idle";}
+      history.push({text:phase.label,color:YELLOW});
+    }
+    transaction.index++;transaction.age=0;
+    if(transaction.index>=transaction.phases.length){
+      const error=plan.drivers.length>1;
+      message(error?"交换结束 · MISO 总线争用":received.length?"交换完成 · 接收 "+hex(received):"发送完成 · MISO 高阻",error);
+      transaction=null;
+      if(poll){
+        const item=plan.targets[0];
+        pollResults.push({name:"CS"+item.cs+" "+item.name,color:item.color,value:received.length?hex(received):error?"争用":"已写入 / 高阻",error});
+        if(poll.index+1<poll.items.length||$("repeat").checked)repeatWait=650;
+        else finishPoll();
+      }else if($("repeat").checked)repeatWait=650;
+      else{running=false;paused=false;renderDevices();}
+      updateControls();showSteps();
+    }else {phaseStatus();updateControls();}
+    if(stopAfter&&running){
+      paused=true;$("status").textContent=transaction?"已暂停 · 下一步 "+currentPhase().label:"当前交换结束 · 已暂停";
+      updateControls();
+    }
+  }
+  function advance(milliseconds){
+    if(transaction){
+      while(transaction&&!paused&&milliseconds>0){
+        const remaining=duration(currentPhase())-transaction.age;
+        const delta=Math.min(milliseconds,remaining);
+        transaction.age+=delta;milliseconds-=delta;
+        if(transaction.age>=duration(currentPhase())-0.001)completePhase();
+      }
+    }else if(running){
+      repeatWait-=milliseconds;
+      if(repeatWait<=0)startNext();
+    }
+  }
+  function step(){
+    if(stepping&&!paused)return;
+    if(!transaction&&poll&&running)startNext();
+    if(!transaction)return;
+    stepping=true;paused=false;phaseStatus();updateControls();
+  }
+  function togglePause(){
+    if(!running)return;paused=!paused;
+    if(paused){$("status").textContent="演示已暂停";$("status").dataset.error="false";}
+    else if(transaction)phaseStatus();
+    else message(lastStatus,lastError);
+    updateControls();
+  }
+  function reset(){
+    transaction=null;running=false;paused=false;stepping=false;repeatWait=0;poll=null;pollResults=[];pollCode=null;
+    received=[];history=[];masterReply=null;total=exchanged=0;
+    $("repeat").checked=false;
+    devices.forEach(item=>{item.state="CS HIGH · 未选中";item.indicator="idle";item.rx=[];});
+    message("等待主机选择设备");renderDevices();updateControls();updateCode();showSteps();
+  }
+
+  // Shared data paths use bridges where a branch crosses an unrelated wire.
+  const SCLK=110,MOSI=180,MISO=250,TOP=330,BOTTOM=440,START=310,END=1330;
+  function branch(x,y){
+    const points=[[x,y]];
+    for(const rail of [SCLK,MOSI,MISO].filter(rail=>rail>y))points.push([x,rail-8],[x+5.66,rail-5.66],[x+8,rail],[x+5.66,rail+5.66],[x,rail+8]);
+    points.push([x,TOP]);return points;
+  }
+  function locations(){
+    const count=devices.length,width=count>=4?192:count===3?224:260,left=440,right=1290;
+    return devices.map((item,index)=>{
+      const center=count===1?(left+right)/2:left+width/2+index*(right-left-width)/(count-1);
+      const offset=count>=4?49:62;
+      return {item,center,x:center-width/2,width,sclk:center-offset,mosi:center,miso:center+offset,
+        csY:470+index*22};
+    });
+  }
+  function csPath(spot){return [[START,spot.csY],[spot.center,spot.csY],[spot.center,BOTTOM]];}
+  function draw(){
+    fitCanvas();ctx.fillStyle="#0d0e10";ctx.fillRect(0,0,WIDTH,HEIGHT);
+    const spots=locations(),phase=currentPhase(),plan=transaction?.plan;
+    const progress=phase?Math.min(1,transaction.age/duration(phase)):0;
+    const selected=item=>!!plan?.targets.includes(item);
+    for(const y of [SCLK,MOSI,MISO])line([[START,y],[END,y]],"#ededee",3.5);
+    for(const spot of spots){
+      for(const [x,y] of [[spot.sclk,SCLK],[spot.mosi,MOSI],...(spot.item.miso?[[spot.miso,MISO]]:[])]){
+        line(branch(x,y),"#ededee",3);dot(x,y,"#ededee",4);
+      }
+      const low=transaction?.asserted&&selected(spot.item);
+      line(csPath(spot),low?spot.item.color:"#989ba1",low?4:2.5);
+      label("CS"+spot.item.cs,START+9,spot.csY-9,15,low?spot.item.color:"#b6b8bf","left");
+      label(low?"LOW":"HIGH",spot.center+10,BOTTOM+14,14,low?spot.item.color:"#b6b8bf","left");
+      const color=spot.item.color,error=spot.item.indicator==="error";
+      box(spot.x,TOP,spot.width,BOTTOM-TOP,error?RED:low?color:color+"96",error||low);
+      label(spot.item.name,spot.center,TOP+30,spot.width>=224?27:22,color);
+      const chipState=low?"CS"+spot.item.cs+" LOW":"CS"+spot.item.cs+" HIGH";
+      label(chipState,spot.center,TOP+58,19,low?color:"#b6b8bf");
+      label(spot.item.indicator==="error"?"MISO 争用":spot.item.miso?"MISO "+(low?"已使能":"高阻"):"仅写入 · 无 MISO",spot.center,TOP+85,17,error?RED:low?color:"#a5a8b0");
+      label("SCLK",spot.sclk,TOP-13,13,"#b6b8bf");
+      label("MOSI",spot.mosi,TOP-13,13,"#b6b8bf");
+      label(spot.item.miso?"MISO":"NC",spot.miso,TOP-13,13,"#b6b8bf");
+    }
+    const masterColor=masterReply?.error?RED:masterReply?.device?.color||"#eeeeef";
+    box(40,70,270,480,masterColor,!!masterReply?.device||!!masterReply?.error);
+    label("MCU A",175,270,40);
+    if(masterReply?.device){
+      label("收到 "+masterReply.device.name,175,315,21,masterColor);
+      label("MISO "+masterReply.value,175,350,21,masterColor);
+    }else if(masterReply?.error)label("MISO 争用",175,315,25,RED);
+    else label("SPI 主机",175,315,24,"#b6b8bf");
+    label("SCLK · 时钟",329,SCLK-19,21,YELLOW,"left");
+    label("MOSI · 主机发送",329,MOSI-19,21,BLUE,"left");
+    const misoColor=plan?.drivers.length>1?RED:plan?.drivers.length===1?plan.drivers[0].device.color:masterReply?.device?.color||"#a5a8b0";
+    label("MISO · 设备返回",329,MISO-19,21,misoColor,"left");
+    if(phase){
+      const targets=spots.filter(spot=>selected(spot.item));
+      if(phase.kind==="select"||phase.kind==="release"){
+        for(const spot of targets)glowPath(csPath(spot),spot.item.color,progress);
+      }else{
+        const clockProgress=(progress*3)%1;
+        glowPath([[START,SCLK],[END,SCLK]],YELLOW,clockProgress);
+        for(const spot of spots)glowPath(branch(spot.sclk,SCLK),YELLOW,clockProgress);
+        glowPath([[START,MOSI],[END,MOSI]],BLUE,progress);
+        for(const spot of spots){
+          const delay=(spot.mosi-START)/(END-START)*.57;
+          if(progress>=delay)glowPath(branch(spot.mosi,MOSI),BLUE,(progress-delay)/(1-delay));
+        }
+        for(const driver of plan.drivers){
+          const spot=spots.find(loc=>loc.item===driver.device);
+          if(spot)glowPath([...branch(spot.miso,MISO).reverse(),[START,MISO]],driver.device.color,progress);
+        }
+        if(plan.drivers.length>1)label("多路 MISO 同时驱动",175,400,21,RED);
+        else if(plan.drivers.length===1){
+          const driver=plan.drivers[0];label("← "+hexByte(driver.bytes[phase.index]??0xFF),175,400,25,driver.device.color);
+        }else label("MISO 高阻",175,400,22,"#a5a8b0");
+        label("MOSI "+hexByte(phase.byte),175,197,25,BLUE);
+      }
+      label(phase.kind==="exchange"?"同步交换 1 字节":phase.kind==="select"?"片选有效":"释放片选",175,452,21,phase.kind==="exchange"?BLUE:YELLOW);
+    }else if(!spots.length)label("没有从设备",850,385,25,"#b6b8bf");
+  }
+  function animate(now){
+    if(previousTime===null)previousTime=now;
+    const dt=Math.min(100,now-previousTime);previousTime=now;
+    if(running&&!paused)advance(dt*speed);
+    draw();animationFrame=requestAnimationFrame(animate);
+  }
+  for(const id of ["frequency","mode","payload"]){
+    $(id).addEventListener("input",()=>{pollCode=null;updateControls();updateCode();});
+  }
+  $("send").addEventListener("click",start);
+  $("pause").addEventListener("click",togglePause);
+  $("step").addEventListener("click",step);
+  $("reset").addEventListener("click",reset);
+  $("pollDevices").addEventListener("click",startPoll);
+  $("repeat").addEventListener("change",()=>{
+    if(!$("repeat").checked&&running&&!transaction){
+      if(poll){if(poll.index+1===poll.items.length)finishPoll();}
+      else{running=false;paused=false;renderDevices();updateControls();}
+    }
+  });
+  $("speed").addEventListener("input",()=>{speed=Number($("speed").value);$("speedValue").textContent=speed+"×";});
+  $("showCode").addEventListener("change",()=>{
+    const visible=$("showCode").checked;$("codePanel").hidden=!visible;$("visualLayout").classList.toggle("with-code",visible);updateCode();
+  });
+  $("addDevice").addEventListener("click",()=>{
+    if(running||devices.length>=4)return;
+    const cs=colors.findIndex((_,index)=>!devices.some(item=>item.cs===index));
+    devices.push(device(cs,"外设 "+(cs+1),true,hex([0xA0+cs,0xB0+cs,0xC0+cs,0xD0+cs])));
+    devices.sort((a,b)=>a.cs-b.cs);pollCode=null;renderDevices();updateControls();updateCode();
+  });
+  $("conflictPreset").addEventListener("click",()=>{
+    if(devices.length<2){message("请先添加至少两个设备",true);return;}
+    chosen=new Set(devices.map(item=>item.cs));pollCode=null;renderDevices();updateControls();updateCode();
+    message("发送时多个 CS 同时有效 · 可观察接收和 MISO 争用",true);
+  });
+  $("release").addEventListener("click",()=>{chosen.clear();pollCode=null;renderDevices();updateControls();updateCode();message("全部片选释放，等待选择设备");});
+  $("restore").addEventListener("click",()=>{defaults();$("payload").value="9F 00 00 00";reset();});
+  function handleKeydown(event){
+    if(event.composedPath()[0].matches("input,select,button,textarea")||event.ctrlKey||event.altKey||event.metaKey)return;
+    if(event.code==="Space"){event.preventDefault();togglePause();}
+    if(event.key==="ArrowRight"){event.preventDefault();step();}
+  }
+  defaults();renderDevices();updateControls();updateCode();
+  function activate(){
+    if(animationFrame===null){previousTime=null;animationFrame=requestAnimationFrame(animate);}
+  }
+  function deactivate(){
+    if(running&&!paused)togglePause();
+    if(animationFrame!==null)cancelAnimationFrame(animationFrame);
+    animationFrame=null;previousTime=null;
+  }
+  return {activate,deactivate,handleKeydown};
+}
+
 // Keep each experiment's state while freezing its animation when it is hidden.
 const moduleDefinitions={
   uart:mountUART,
-  i2c:mountI2C
+  i2c:mountI2C,
+  spi:mountSPI
 };
 const modules={};
 let activeKey=null;
@@ -1178,7 +1671,12 @@ function openModule(key, focus=false) {
   const host=document.getElementById("module-"+key);
   if(!modules[key]){
     const root=host.attachShadow({mode:"open"});
-    root.append(document.getElementById(key+"-template").content.cloneNode(true));
+    const template=document.getElementById(key+"-template");
+    if(template.dataset.baseStyle){
+      const style=document.getElementById(template.dataset.baseStyle+"-template").content.querySelector("style");
+      root.append(style.cloneNode(true));
+    }
+    root.append(template.content.cloneNode(true));
     modules[key]=moduleDefinitions[key](root);
   }
   host.hidden=false;
