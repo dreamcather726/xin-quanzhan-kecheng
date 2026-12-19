@@ -24,6 +24,17 @@
   #status { color:var(--text); font-weight:600; }
   #status[data-error="true"] { color:var(--red); }
   canvas { width:100%; height:auto; display:block; aspect-ratio: 1400/500; }
+  .visual-layout { min-width:0; }
+  .visual-layout.with-code { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr); align-items:center; }
+  .code-panel { min-width:0; padding:12px; border-left:1px solid #38393e; background:#141518; align-self:stretch; }
+  .code-panel[hidden] { display:none; }
+  .code-panel h2 { font-size:14px; margin:0 0 7px; color:var(--muted); }
+  .code-panel h2:before { display:none; }
+  .code-card { --code-accent:var(--blue); border:1px solid #373a3f; border-radius:7px; padding:9px 11px; background:#101114; }
+  .code-card + .code-card { margin-top:9px; --code-accent:var(--green); }
+  .code-card h3 { margin:0 0 6px; color:var(--code-accent); font-size:14px; }
+  .code-card pre { margin:0; color:#e4e6ec; font:clamp(11px,.94vw,14px)/1.35 Consolas,"Microsoft YaHei",monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .code-help { margin:7px 0 0; color:var(--muted); font-size:11px; }
   .toolbar { padding:13px 15px; display:flex; align-items:center; flex-wrap:wrap; gap:9px; border-top:1px solid #292a2f; background:#16171a; }
   .toolbar label { display:flex; align-items:center; gap:8px; color:#b8bbc3; white-space:nowrap; font-size:13px; }
   .speed { margin-left:auto; }
@@ -51,7 +62,7 @@
   .info strong { color:#e4e6ec; font-weight:500; }
   .record { font:12px/1.5 Consolas,"Microsoft YaHei",monospace; color:var(--muted); margin-top:12px; padding-top:10px; border-top:1px solid #33343a; display:flex; justify-content:space-between; gap:10px; }
   .record span { color:var(--text); overflow-wrap:anywhere; }
-  @media(max-width:850px) { main { padding:12px; } .ports { grid-template-columns:1fr; } .speed { margin-left:0; } .stage-top { padding:8px 10px; } .toolbar { padding:10px; } }
+  @media(max-width:850px) { main { padding:12px; } .ports { grid-template-columns:1fr; } .speed { margin-left:0; } .stage-top { padding:8px 10px; } .toolbar { padding:10px; } .visual-layout.with-code { grid-template-columns:1fr; } .code-panel { border-left:0; border-top:1px solid #38393e; } .code-card pre { font-size:13px; } }
   @media(min-width:851px) and (max-height:900px) { canvas { max-width:calc((100vh - 390px) * 2.8); margin:auto; } main { padding-top:14px; } }
   @media(max-width:480px) { header { align-items:flex-start; } .stage-top { flex-wrap:wrap; } .port { padding:12px; } button { padding:8px 10px; } }
   :fullscreen { background:var(--bg); overflow:auto; }
@@ -66,13 +77,22 @@
   </header>
   <section class="stage" aria-label="UART 通信动态示意图">
     <div class="stage-top"><span id="status" role="status" aria-live="polite">等待发送</span><span id="configuration">115200 baud · 8N1　|　参数匹配</span></div>
-    <canvas id="diagram" width="1400" height="500" aria-label="MCU A 和 MCU B 之间的 TX、RX、GND 连接与双向数据流">MCU A TX 至 MCU B RX，MCU B TX 至 MCU A RX，共地。</canvas>
+    <div class="visual-layout" id="visualLayout">
+      <canvas id="diagram" width="1400" height="500" aria-label="MCU A 和 MCU B 之间的 TX、RX、GND 连接与双向数据流">MCU A TX 至 MCU B RX，MCU B TX 至 MCU A RX，共地。</canvas>
+      <aside class="code-panel" id="codePanel" hidden>
+        <h2>UART 通用伪代码</h2>
+        <div class="code-card"><h3>MCU A</h3><pre id="code0"></pre></div>
+        <div class="code-card"><h3>MCU B</h3><pre id="code1"></pre></div>
+        <p class="code-help">ON_SEND 在发送时调用，ON_RECEIVE 在接收数据后调用。示例函数可替换为不同 MCU 的 UART 接口。</p>
+      </aside>
+    </div>
     <div class="toolbar">
       <button id="both" class="primary">两端同时发送</button>
       <button id="pause" disabled>暂停</button>
       <button id="step" disabled>单步接收</button>
       <button id="reset">清空 / 复位</button>
       <label><input id="repeat" type="checkbox">连续发送</label>
+      <label><input id="showCode" type="checkbox" aria-controls="codePanel">显示伪代码</label>
       <label class="speed">演示速度 <input id="speed" type="range" min="0.25" max="3" step="0.25" value="1"><output id="speedValue">1×</output></label>
     </div>
   </section>
@@ -153,6 +173,30 @@ function parsePayload(index) {
   }
   if (bytes.length < 1 || bytes.length > 32) throw new Error("每次演示允许发送 1～32 字节");
   return bytes;
+}
+function updateCode(index) {
+  const {baud, format} = configuration(index);
+  const parity = {N:"NONE", E:"EVEN", O:"ODD"}[format[1]];
+  const initialize = "UART_Init("+baud+", "+format[0]+", "+parity+", "+format[2]+");";
+  let sendCode;
+  try {
+    const bytes = parsePayload(index);
+    const literal = bytes.map(value => "0x"+hex([value])).join(", ");
+    const encoding = $("mode"+index).value === "text"
+      ? "    // 文本的 UTF-8 字节\n" : "";
+    sendCode = encoding + "    data = ["+literal+"];\n    UART_Send(data, "+bytes.length+");";
+  } catch (error) {
+    sendCode = "    // "+error.message;
+  }
+  $("code"+index).textContent = [
+    initialize,
+    "ON_SEND:",
+    sendCode,
+    "ON_RECEIVE:",
+    "    while (UART_Available()):",
+    "        data = UART_ReadByte();",
+    "        Process_Data(data);"
+  ].join("\n");
 }
 function updatePort(index) {
   const port = ports[index];
@@ -366,8 +410,18 @@ $("reset").addEventListener("click",reset);
 for (let i=0;i<2;i++) {
   $("baud"+i).addEventListener("change",updateConfiguration);
   $("format"+i).addEventListener("change",updateConfiguration);
+  for (const prefix of ["baud","format","mode"]) {
+    $(prefix+i).addEventListener("change",()=>updateCode(i));
+  }
+  $("payload"+i).addEventListener("input",()=>updateCode(i));
   $("payload"+i).addEventListener("keydown",event=>{ if(event.key==="Enter") {event.preventDefault();send([i]);} });
 }
+$("showCode").addEventListener("change",()=>{
+  const visible = $("showCode").checked;
+  $("codePanel").hidden = !visible;
+  $("visualLayout").classList.toggle("with-code",visible);
+  if (visible) { updateCode(0); updateCode(1); }
+});
 $("repeat").addEventListener("change",()=>{ if (!$("repeat").checked) {repeatPlan=null;updateControls();} });
 $("speed").addEventListener("input",()=>{speed=Number($("speed").value);$("speedValue").textContent=speed+"×";});
 $("fullscreen").addEventListener("click",async()=>{
@@ -383,6 +437,8 @@ document.addEventListener("keydown",event=>{
   if(event.key==="ArrowRight"){event.preventDefault();step();}
 });
 updateControls();
+updateCode(0);
+updateCode(1);
 requestAnimationFrame(animate);
 </script>
 </body>
