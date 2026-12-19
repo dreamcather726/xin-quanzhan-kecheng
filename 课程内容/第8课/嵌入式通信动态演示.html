@@ -427,6 +427,15 @@
   .transport-story p { overflow-wrap:anywhere; color:var(--muted); }
   .transport-story strong { color:var(--blue); }
   .transport-callout { color:var(--muted); margin-top:10px; font-size:13px; }
+  .mqtt-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:8px; padding:10px 16px; border-top:1px solid #292a2f; }
+  .mqtt-summary[hidden] { display:none; }
+  .mqtt-summary div { border:1px solid #414247; border-radius:7px; padding:8px 10px; min-width:0; overflow-wrap:anywhere; }
+  .mqtt-summary small { color:var(--muted); display:block; }
+  .mqtt-summary strong { font-size:14px; }
+  .mqtt-settings .visual-layout.with-code { grid-template-columns:minmax(0,2fr) minmax(280px,1fr); }
+  .mqtt-settings .code-panel { max-height:430px; overflow:auto; }
+  .mqtt-settings canvas { max-width:min(1180px,calc(max(270px,100vh - 465px)*2.8)); margin:auto; }
+  @media(max-width:850px) { .mqtt-settings .visual-layout.with-code { grid-template-columns:1fr; } .mqtt-settings canvas { max-width:100%; } .mqtt-settings .code-panel { max-height:none; } }
 </style>
 <main>
   <header><div><h1 id="title"></h1><p class="subtitle" id="subtitle"></p></div></header>
@@ -439,6 +448,7 @@
         <div class="code-card"><h3 id="codeTitle"></h3><pre id="code"></pre></div>
       </aside>
     </div>
+    <div id="mqttSummary" class="mqtt-summary" aria-label="MQTT 主题与投递状态" hidden></div>
     <div class="transport-story"><strong id="eventName"></strong><p id="eventDetail"></p></div>
     <div id="steps" class="log" aria-label="已完成的通信阶段"></div>
     <div class="toolbar">
@@ -2405,14 +2415,65 @@ const transportLessons={
   mqtt:{
     tab:"MQTT",group:"网络协议",title:"MQTT 发布与订阅",
     subtitle:"发布者　/　Broker　/　按主题分发",
-    nodes:["机器人","Broker","电脑","手机"],link:"MQTT",input:"发布的数据",initial:"60 RPM",modes:["两个终端订阅","手机订阅不同主题","手机中途退订"],
-    note:"本例使用 QoS 0，客户端连接已建立。Broker 根据主题匹配订阅者。",
-    build(mode,data){
-      const topic="robot/01/speed",phoneTopic=mode===1?"robot/01/battery":topic;
-      const steps=[event("电脑订阅轮速","电脑向 Broker 注册主题。",[2,1],"control",topic),event("手机订阅主题","手机订阅 "+phoneTopic+"。",[3,1],"control",phoneTopic)];
-      if(mode===2)steps.push(event("手机退订","Broker 移除手机对轮速主题的订阅。",[3,1],"control",topic));
-      steps.push(event("机器人发布轮速","发布者向 Broker 发送主题与应用数据。",[0,1],"send",data),event("按主题分发",mode===0?"电脑和手机主题均匹配，都收到数据。":"本次仅电脑订阅匹配。",mode===0?[[1,2],[1,3]]:[1,2],"broker",data));
-      return {steps,links:[[0,1,"发布"],[1,2,"订阅"],[1,3,"订阅"]],code:["PC.Subscribe("+JSON.stringify(topic)+")","Phone.Subscribe("+JSON.stringify(phoneTopic)+")",...(mode===2?["Phone.Unsubscribe("+JSON.stringify(topic)+")"]:[]),"Robot.Publish("+JSON.stringify(topic)+", "+JSON.stringify(data)+", QoS_0)"].join("\n")};
+    nodes:["机器人","Broker","电脑","手机"],link:"MQTT",input:"消息内容（Payload）",initial:"60 RPM",
+    modes:["两个终端订阅","手机订阅不同主题","手机中途退订","QoS 1 确认","晚订阅收到保留消息","单层通配符 +","多层通配符 #"],
+    note:"按 MQTT 3.1.1 演示。QoS 1 场景展示正常的逐跳确认。保留消息用于让晚订阅的终端拿到最新状态。",
+    build(mode,data,topic){
+      const levels=topic.split("/"), qos=mode===3||mode===4?1:0, retain=mode===4;
+      const phoneFilter=mode===1?topic+"/other":mode===5?[...levels.slice(0,-1), "+"].join("/"):
+        mode===6?levels[0]+"/#":topic;
+      const filters=[topic,phoneFilter], clients=["电脑","手机"],steps=[];
+      const code=["Robot.Connect(broker)","PC.Connect(broker)","Phone.Connect(broker)"];
+      const subscriptions=[null,null],inbox=[null,null];
+      let brokerState="等待连接";
+      function record(name,detail,route,type,payload){
+        steps.push({...event(name,detail,route,type,payload),mqtt:{brokerState,subscriptions:subscriptions.slice(),inbox:inbox.slice()}});
+      }
+      function matches(filter){
+        if(!filter)return false;
+        const parts=filter.split("/");
+        if(topic.startsWith("$")&&(parts[0]==="+"||parts[0]==="#"))return false;
+        return parts.every((part,i)=>part==="#"||i<levels.length&&(part==="+"||part===levels[i])) &&
+          (parts.at(-1)==="#"||parts.length===levels.length);
+      }
+      function subscribe(i){
+        const filter=filters[i],name=clients[i],client=i+2;
+        record("SUBSCRIBE · "+name,"订阅方提交主题过滤器和最大 QoS。",[client,1],"control",filter);
+        subscriptions[i]=filter;
+        record("SUBACK · "+name,"Broker 登记订阅，并确认本例授予 QoS "+qos+"。",[1,client],"reply","QoS "+qos);
+        code.push((i?"Phone":"PC")+".Subscribe("+JSON.stringify(filter)+", qos="+qos+")");
+      }
+      function deliver(indices,isRetained=false){
+        for(const i of indices)inbox[i]=data;
+        brokerState=isRetained?"已取出保留消息":retain?"已保留最新消息":"已按主题分发";
+        const names=indices.map(i=>clients[i]).join("、");
+        const wildcard=mode===5?"。+ 匹配一层":mode===6?"。# 匹配零层或多层":"";
+        record(isRetained?"投递保留消息":"按主题分发",
+          isRetained?"手机刚订阅，Broker 投递这条主题的保留消息，RETAIN=1。":
+          "匹配订阅："+names+wildcard+"。对已有订阅的实时投递使用 RETAIN=0。",
+          indices.map(i=>[1,i+2]),"broker",data);
+        if(qos)record("PUBACK · 订阅方","每个订阅方分别确认它与 Broker 之间的 QoS 1 投递。",
+          indices.map(i=>[i+2,1]),"reply","QoS 1");
+      }
+      record("CONNECT · 三个客户端","机器人、电脑和手机各自向 Broker 建立 MQTT 会话。",[[0,1],[2,1],[3,1]],"control");
+      brokerState="连接已建立";
+      record("CONNACK · Broker","Broker 分别确认这些连接。",[[1,0],[1,2],[1,3]],"reply");
+      subscribe(0);
+      if(!retain)subscribe(1);
+      if(mode===2){
+        record("UNSUBSCRIBE · 手机","手机请求移除该订阅。",[3,1],"control",phoneFilter);
+        subscriptions[1]=null;
+        record("UNSUBACK · 手机","Broker 确认已取消该订阅。",[1,3],"reply");
+        code.push("Phone.Unsubscribe("+JSON.stringify(phoneFilter)+")");
+      }
+      brokerState=retain?"已保留最新消息":"已收到发布";
+      record("PUBLISH · 机器人","机器人发布到 "+topic+"，QoS="+qos+"，RETAIN="+Number(retain)+"。",[0,1],"send",data);
+      code.push("Robot.Publish("+JSON.stringify(topic)+", "+JSON.stringify(data)+", qos="+qos+", retain="+retain+")");
+      if(qos)record("PUBACK · Broker","Broker 确认收到发布者的消息。订阅方的确认属于另一段投递。",[1,0],"reply","QoS 1");
+      deliver([0,1].filter(i=>matches(subscriptions[i])));
+      if(retain){subscribe(1);deliver([1],true);}
+      code.push("PC.OnMessage(UpdateDisplay)","Phone.OnMessage(UpdateDisplay)");
+      return {steps,links:[[0,1,"发布"],[1,2,"订阅 / 投递"],[1,3,"订阅 / 投递"]],code:code.join("\n"),topic,qos,retain};
     }
   }
 };
@@ -2426,6 +2487,7 @@ function mountTransport(root,lesson){
   const duration=1250, gap=650;
   let plan=null,index=0,age=0,last=null,playing=false,stepping=false,wait=0,frame=null,previous=null;
   let speed=1,completed=0;
+  const isMqtt=lesson===transportLessons.mqtt;
   $("title").textContent=lesson.title;
   $("subtitle").textContent=lesson.subtitle;
   $("note").textContent=lesson.note;
@@ -2433,7 +2495,15 @@ function mountTransport(root,lesson){
   const mode=document.createElement("select"),value=document.createElement("input");
   mode.id="scenario";value.id="payload";value.type="text";value.value=lesson.initial;value.maxLength=80;
   lesson.modes.forEach((name,i)=>mode.append(new Option(name,String(i))));
-  for(const [caption,field] of [["演示场景",mode],[lesson.input,value]]){
+  const fields=[["演示场景",mode],[lesson.input,value]];
+  let topicField=null;
+  if(isMqtt){
+    root.querySelector("main").classList.add("mqtt-settings");
+    topicField=document.createElement("input");
+    topicField.id="mqttTopic";topicField.type="text";topicField.value="robot/01/speed";topicField.maxLength=80;
+    fields.splice(1,0,["发布主题（Topic）",topicField]);
+  }
+  for(const [caption,field] of fields){
     const fieldLabel=document.createElement("label");
     fieldLabel.append(caption,field);$("settings").append(fieldLabel);
   }
@@ -2446,16 +2516,41 @@ function mountTransport(root,lesson){
     if(lesson===transportLessons.tcp&&mode.value==="2"&&Array.from(data).length<2){
       throw new Error("分两次读取需要至少两个字符");
     }
+    if(isMqtt){
+      const topic=topicField.value.trim();
+      if(!topic||/[+#\u0000]/.test(topic))throw new Error("请填写发布主题，发布主题不能包含 + 或 #");
+      return lesson.build(Number(mode.value),data,topic);
+    }
     return lesson.build(Number(mode.value),lesson.numeric?Number(data):data);
   }
   function status(text,isError=false){
     $("status").textContent=text;$("status").dataset.error=String(isError);
   }
   function current(){return plan?.steps[index]||null;}
+  function renderMqttSummary(){
+    const summary=$("mqttSummary");
+    const state=last?.mqtt;
+    summary.hidden=false;summary.replaceChildren();
+    const items=[
+      ["发布主题",plan?.topic||topicField.value,"QoS "+(plan?.qos??([3,4].includes(Number(mode.value))?1:0))+" · RETAIN "+Number(plan?.retain??mode.value==="4"),send],
+      ["Broker",state?.brokerState||"等待连接","按订阅过滤器分发",broker],
+      ...["电脑","手机"].map((client,i)=>[
+        client,state?.subscriptions[i]||"未订阅",
+        state?.inbox[i]===null||!state?"未收到消息":"收到："+state.inbox[i],i? "#ff8ac5":reply
+      ])
+    ];
+    for(const [name,value,detail,color] of items){
+      const card=document.createElement("div"),title=document.createElement("small");
+      const text=document.createElement("strong"),sub=document.createElement("small");
+      title.textContent=name;text.textContent=value;text.style.color=color;sub.textContent=detail;
+      card.append(title,text,sub);summary.append(card);
+    }
+  }
   function render(){
     const pending=current(), shown=(playing?pending:last)||pending;
     const controlsLocked=Boolean(pending)||wait>0;
     value.disabled=mode.disabled=controlsLocked;
+    if(isMqtt){topicField.disabled=controlsLocked;renderMqttSummary();}
     $("send").disabled=controlsLocked;
     $("pause").disabled=!controlsLocked;
     $("pause").textContent=playing?"暂停":"继续";
@@ -2512,8 +2607,43 @@ function mountTransport(root,lesson){
     $("repeat").checked=false;
     status("就绪");updateCode();render();
   }
+  function drawMqtt(){
+    const positions=[[185,212],[698,212],[1208,115],[1208,310]],w=245,h=98;
+    const step=current(),shown=playing&&step?step:last||step;
+    const progress=shown===step&&step?Math.min(age/duration,1):1;
+    const routes=shown?.route.length?(Array.isArray(shown.route[0])?shown.route:[shown.route]):[];
+    const activeColor=transportColors[shown?.type]||send;
+    const edge=(from,to)=>{
+      if(from!==1&&to!==1)return [];
+      if(from>to)return edge(to,from).reverse();
+      const [x,y]=positions[from],[a,b]=positions[to];
+      return from===0?[[x+w/2,y],[a-w/2,b]]:[[x+w/2,y],[950,y],[950,b],[a-w/2,b]];
+    };
+    for(const [a,b] of [[0,1],[1,2],[1,3]])line(edge(a,b),"#777b81",3.5);
+    label("发布者 ↔ Broker",441,189,19,"#a5a8b0");
+    label("Broker ↔ 订阅者",953,58,19,"#a5a8b0");
+    for(const [i,[x,y]] of positions.entries()){
+      const incoming=routes.some(path=>path.at(-1)===i),outgoing=routes.some(path=>path[0]===i);
+      box(x-w/2,y-h/2,w,h,incoming&&progress>=1?activeColor:nodeColors[i],incoming&&progress>=1||outgoing&&progress<1);
+      label(lesson.nodes[i],x,y-9,32,nodeColors[i]);
+      const names=["发布端","主题路由","订阅端","订阅端"];
+      label(incoming&&progress>=1?"已到达":outgoing&&progress<1?"发送中":names[i],x,y+25,20,incoming&&progress>=1?activeColor:"#a5a8b0");
+    }
+    if(progress<1){
+      for(const [a,b] of routes){
+        const path=edge(a,b);
+        if(path.length)glowPath(path,activeColor,progress);
+      }
+    }
+    label(shown?.name||"准备连接",700,416,30,activeColor);
+    if(shown?.payload){
+      const chars=Array.from(shown.payload);
+      label(chars.length>62?chars.slice(0,61).join("")+"…":shown.payload,700,460,24,activeColor);
+    }
+  }
   function draw(){
     fitCanvas();ctx.fillStyle="#0d0e10";ctx.fillRect(0,0,1400,500);
+    if(isMqtt){drawMqtt();return;}
     let preview=plan;
     if(!preview){try{preview=makePlan();}catch{}}
     const visible=lesson.nodes.map((name,i)=>({name,i})).filter(({i})=>!preview?.hide?.includes(i));
@@ -2605,7 +2735,7 @@ function mountTransport(root,lesson){
     }
     draw();frame=requestAnimationFrame(animate);
   }
-  for(const field of [mode,value]){
+  for(const [,field] of fields){
     field.addEventListener("input",()=>{
       plan=null;index=0;last=null;status("就绪");updateCode();render();
     });
