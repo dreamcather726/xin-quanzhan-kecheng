@@ -213,9 +213,11 @@
   .device-list { display:grid; gap:7px; }
   .device-row { display:grid; grid-template-columns:minmax(60px,.9fr) 98px minmax(80px,1.25fr) auto; align-items:center; gap:8px; padding:7px 9px; border-radius:7px; background:#101114; border:1px solid #34353a; }
   .device-row strong { overflow:hidden; text-overflow:ellipsis; font-size:13px; }
+  .device-row strong { color:var(--device-color,#f2f4f6); }
+  .device-row strong::before { content:""; display:inline-block; width:8px; height:8px; margin-right:6px; border-radius:50%; background:var(--device-color,#f2f4f6); }
   .device-row input { padding:5px 7px; font-size:13px; }
   .device-state { font-size:12px; color:var(--muted); overflow-wrap:anywhere; }
-  .device-state.selected { color:var(--green); }
+  .device-state.selected { color:var(--device-color,var(--green)); }
   .device-state.error { color:var(--red); }
   .device-row .actions { display:flex; gap:5px; }
   .examples { display:flex; flex-wrap:wrap; gap:6px; margin-top:11px; }
@@ -268,7 +270,7 @@
         <label class="wide" id="readSetting">读取字节数 <input id="readLength" type="number" min="1" max="8" value="1"></label>
         <label class="wide" id="writeSetting" style="display:none">写入数据（HEX）<input id="payload" type="text" value="3C" spellcheck="false"></label>
       </div>
-      <div class="receive"><small>主机接收缓冲区 · HEX</small><output id="received">—</output></div>
+      <div class="receive"><small>主机接收缓冲区 · HEX</small><output id="received">—</output><small id="receiveSource">应答来源 · 等待接收</small></div>
     </section>
     <section class="panel devices">
       <div class="panel-head"><h2>共享总线上的从设备</h2><button id="addDevice" class="small">＋ 添加设备</button></div>
@@ -276,7 +278,7 @@
       <div class="examples"><button class="small" id="conflictPreset">模拟地址冲突</button><button class="small" id="missingPreset">模拟无应答</button><button class="small" id="restore">恢复默认设备</button></div>
     </section>
   </div>
-  <div class="info"><span>蓝色 SDA 请求　绿色 SDA 应答　黄色 SCL 时钟</span><span>总线连接与教学事务模型 · 示意省略供电和上拉电阻　　<strong>空格 暂停 / 继续　→ 单步</strong></span></div>
+  <div class="info"><span>蓝色 SDA 请求　设备识别色 SDA 应答　黄色 SCL 时钟</span><span>总线连接与教学事务模型 · 示意省略供电和上拉电阻　　<strong>空格 暂停 / 继续　→ 单步</strong></span></div>
 </main>
 </template>
 <script>
@@ -633,19 +635,20 @@ function mountI2C(root) {
   const ctx = canvas.getContext("2d");
   const WIDTH=1400, HEIGHT=500;
   const BLUE="#37ebff", GREEN="#baff59", YELLOW="#ffce66", RED="#ff717c";
+  const DEVICE_COLORS=["#c193ff", "#baff59", "#ff8ac5", "#80a5ff"];
   const hexByte = value => value.toString(16).padStart(2,"0").toUpperCase();
   const hex = values => values.map(hexByte).join(" ");
   const addrText = value => "0x"+hexByte(value);
   let nextId=0, devices=[], transaction=null, running=false, paused=false, stepping=false, repeatWait=0, speed=1;
   let total=0, successes=0, received=[], previousTime=null, lastStatus="等待主机发起通信", lastError=false;
-  let history=[], lastPhase=null;
-  function makeDevice(name,address,seed) {
+  let history=[], lastPhase=null, masterReply=null;
+  function makeDevice(name,address,seed,color=DEVICE_COLORS.find(candidate=>!devices.some(device=>device.color===candidate))) {
     const memory=new Uint8Array(256);
     memory[0x75]=seed; memory[0x76]=(seed+1)&255;
-    return {id:nextId++,name,address:addrText(address),memory,state:"等待寻址",indicator:"idle"};
+    return {id:nextId++,name,address:addrText(address),color,memory,state:"等待寻址",indicator:"idle"};
   }
   function defaults() {
-    devices=[makeDevice("IMU",0x68,0x68),makeDevice("OLED",0x3C,0x3C),makeDevice("气压计",0x76,0x76)];
+    devices=[makeDevice("IMU",0x68,0x68,DEVICE_COLORS[0]),makeDevice("OLED",0x3C,0x3C,DEVICE_COLORS[1]),makeDevice("气压计",0x76,0x76,DEVICE_COLORS[2])];
   }
   function parseHexValue(value,min,max,label) {
     const text=String(value).trim();
@@ -690,6 +693,7 @@ function mountI2C(root) {
         : "data = "+literal([plan.register,...plan.data])+";\nI2C_Write(address, data, "+(plan.data.length+1)+");";
       $("masterCode").textContent=[init,addr,reg,"","ON_SEND:",...call.split("\n").map(line=>"    "+line)].join("\n");
       $("slaveCodeTitle").textContent=plan.matches.length===1 ? plan.matches[0].name+" · 地址 "+addrText(plan.address) : "从设备 · 地址匹配";
+      $("slaveCodeTitle").style.color=plan.matches.length===1?plan.matches[0].color:plan.matches.length>1?RED:"";
       if(plan.matches.length===0) {
         $("slaveCode").textContent="// 没有地址匹配 "+addrText(plan.address)+" 的设备\n// 地址阶段返回 NACK";
       }else if(plan.matches.length>1){
@@ -702,6 +706,8 @@ function mountI2C(root) {
     }catch(error){
       $("masterCode").textContent="// "+error.message;
       $("slaveCode").textContent="// 等待有效通信参数";
+      $("slaveCodeTitle").textContent="从设备 · 地址匹配";
+      $("slaveCodeTitle").style.color="";
     }
   }
   function renderDevices(){
@@ -709,6 +715,7 @@ function mountI2C(root) {
     list.replaceChildren();
     for(const device of devices){
       const row=document.createElement("div");row.className="device-row";
+      row.style.setProperty("--device-color",device.color);
       const name=document.createElement("strong");name.textContent=device.name;
       const field=document.createElement("input");field.type="text";field.value=device.address;field.id="address-"+device.id;field.setAttribute("aria-label",device.name+" 地址");field.disabled=running;
       field.addEventListener("input",()=>{device.address=field.value;device.state="等待寻址";device.indicator="idle";renderDeviceStatus();updateCode();});
@@ -730,6 +737,21 @@ function mountI2C(root) {
       element.textContent=device.state;element.className="device-state "+device.indicator;
     }
   }
+  function showMasterReply(){
+    const source=$("receiveSource");
+    const output=$("received");
+    source.replaceChildren(document.createTextNode("应答来源 · "));
+    output.style.color=masterReply?.sources.length===1?masterReply.sources[0].color:"";
+    if(!masterReply){source.append("等待接收");return;}
+    if(!masterReply.sources.length){
+      const span=document.createElement("span");span.style.color=RED;span.textContent="无设备应答";source.append(span);return;
+    }
+    masterReply.sources.forEach((device,index)=>{
+      if(index)source.append(" / ");
+      const span=document.createElement("span");span.style.color=device.color;span.textContent=device.name+" "+device.address;source.append(span);
+    });
+    source.append(" · "+masterReply.value);
+  }
   function updateControls(){
     for(const id of ["frequency","target","operation","register","readLength","payload","conflictPreset","missingPreset","restore"]) $(id).disabled=running;
     $("addDevice").disabled=running||devices.length>=4;
@@ -741,6 +763,7 @@ function mountI2C(root) {
     $("configuration").textContent=Number($("frequency").value)/1000+" kHz · 7 位地址";
     $("summary").textContent="事务 "+total+" · 成功 "+successes;
     $("received").textContent=hex(received)||"—";
+    showMasterReply();
     $("readSetting").style.display=$("operation").value==="read"?"":"none";
     $("writeSetting").style.display=$("operation").value==="write"?"":"none";
   }
@@ -771,11 +794,12 @@ function mountI2C(root) {
     const container=$("steps");container.replaceChildren();
     for(const item of history){
       const span=document.createElement("span");span.textContent=item.label;
+      if(item.color){span.style.color=item.color;span.style.borderColor=item.color;}
       if(item.error)span.className="error";container.append(span);
     }
     if(transaction){
       const current=transaction.phases[transaction.index];
-      if(!paused){const span=document.createElement("span");span.textContent=current.label;span.className=current.error?"error current":"current";container.append(span);}
+      if(!paused){const span=document.createElement("span");span.textContent=current.label;span.className=current.error?"error current":"current";if(current.direction==="in"&&transaction.plan.matches.length===1){const color=transaction.plan.matches[0].color;span.style.color=color;span.style.borderColor=color;}container.append(span);}
     }
     if(!container.children.length){const span=document.createElement("span");span.textContent="等待 START";container.append(span);}
   }
@@ -792,7 +816,7 @@ function mountI2C(root) {
     try{
       const plan=inputPlan();
       devices.forEach(device=>{device.state="等待寻址";device.indicator="idle";});
-      history=[];received=[];lastPhase=null;
+      history=[];received=[];lastPhase=null;masterReply=null;
       transaction={plan,phases:buildPhases(plan),index:0,age:0};
       running=true;paused=false;total++;
       renderDevices();updateControls();updatePhaseStatus();updateCode();
@@ -803,7 +827,18 @@ function mountI2C(root) {
     stepping=false;
     const {plan,phases,index}=transaction;
     const current=phases[index];lastPhase=current;
-    history.push({label:current.label,error:current.error||current.collision});
+    const incoming=current.direction==="in";
+    const replyColor=incoming&&plan.matches.length===1?plan.matches[0].color:null;
+    history.push({label:current.label,error:current.error||current.collision,color:replyColor});
+    if(incoming){
+      masterReply={
+        sources:plan.matches.map(({name,address,color})=>({name,address,color})),
+        value:current.kind==="read"?hexByte(current.byte):current.label,
+        error:!!(current.error||current.collision),
+        data:current.kind==="read"
+      };
+      showMasterReply();
+    }
     if(current.kind==="address"){
       devices.forEach(device=>{
         const match=plan.matches.includes(device);
@@ -870,7 +905,7 @@ function mountI2C(root) {
     updateControls();showSteps();
   }
   function reset(){
-    transaction=null;running=false;paused=false;stepping=false;repeatWait=0;received=[];history=[];lastPhase=null;total=successes=0;
+    transaction=null;running=false;paused=false;stepping=false;repeatWait=0;received=[];history=[];lastPhase=null;masterReply=null;total=successes=0;
     $("repeat").checked=false;
     devices.forEach(device=>{device.state="等待寻址";device.indicator="idle";});
     message("等待主机发起通信");renderDevices();updateControls();updateCode();showSteps();
@@ -935,7 +970,8 @@ function mountI2C(root) {
     const sda=125,scl=205,chipTop=335,startX=310,endX=1330;
     const spots=locations(), current=transaction?transaction.phases[transaction.index]:null;
     const progress=current?Math.min(1,transaction.age/duration(current)):0;
-    const dataColor=current?.error||current?.collision?RED:current?.direction==="in"?GREEN:BLUE;
+    const replyColor=transaction?.plan.matches.length===1?transaction.plan.matches[0].color:GREEN;
+    const dataColor=current?.error||current?.collision?RED:current?.direction==="in"?replyColor:BLUE;
     // Draw the two shared trunk lines; the SDA crossing of SCL has a bridge.
     line([[startX,sda],[endX,sda]],"#ededee");
     line([[startX,scl],[endX,scl]],"#ededee");
@@ -945,16 +981,28 @@ function mountI2C(root) {
       line([[spot.sda,scl+9],[spot.sda,chipTop]],"#ededee",3);
       line([[spot.scl,scl],[spot.scl,chipTop]],"#ededee",3);
       dot(spot.sda,sda,"#ededee",4);dot(spot.scl,scl,"#ededee",4);
-      const selected=spot.device.indicator==="selected",error=spot.device.indicator==="error";
-      box(spot.x,chipTop,spot.width,117,error?RED:selected?GREEN:"#eeeeef",selected||error);
-      label(spot.device.name,spot.center,chipTop+35,29);
-      label(spot.device.address.toUpperCase().replace("0X","0x"),spot.center,chipTop+66,24,selected?GREEN:error?RED:"#b6b8bf");
-      label(spot.device.state,spot.center,chipTop+94,17,selected?GREEN:error?RED:"#a5a8b0");
+      const selected=spot.device.indicator==="selected",error=spot.device.indicator==="error",color=spot.device.color;
+      box(spot.x,chipTop,spot.width,117,error?RED:selected?color:color+"96",selected||error);
+      label(spot.device.name,spot.center,chipTop+35,29,color);
+      label(spot.device.address.toUpperCase().replace("0X","0x"),spot.center,chipTop+66,24,color);
+      label(spot.device.state,spot.center,chipTop+94,17,selected?color:error?RED:"#a5a8b0");
       label("SDA",spot.sda-34,chipTop-16,15,"#c0c3c9");
       label("SCL",spot.scl+34,chipTop-16,15,"#c0c3c9");
     }
-    box(50,72,260,203,"#eeeeef");
-    label("MCU A",180,159,40);label("主机",180,210,25,"#b6b8bf");
+    const masterColor=masterReply?.error?RED:masterReply?.sources[0]?.color||"#eeeeef";
+    box(50,72,260,203,masterColor,!!masterReply);
+    label("MCU A",180,142,40);
+    if(masterReply?.sources.length===1){
+      const source=masterReply.sources[0];
+      label("收到 "+source.name,180,193,23,source.color);
+      label(masterReply.data?"数据 "+masterReply.value:masterReply.value,180,229,22,source.color);
+    }else if(masterReply?.sources.length>1){
+      label("多个设备 ACK",180,193,23,RED);
+      const width=28;
+      masterReply.sources.forEach((device,index)=>dot(180+(index-(masterReply.sources.length-1)/2)*width,229,device.color,8));
+    }else if(masterReply){
+      label("无设备应答",180,210,23,RED);
+    }else label("主机",180,210,25,"#b6b8bf");
     label("SDA · 双向数据",329,sda-20,22,BLUE,"left");
     label("SCL · 主机时钟",329,scl-20,22,YELLOW,"left");
     if(current){
@@ -975,7 +1023,7 @@ function mountI2C(root) {
         }
       }else{
         for(const spot of spots.filter(item=>addresses.includes(item.device))){
-          glowPath([...sdaBranch(spot.sda,sda,scl,chipTop).reverse(),[startX,sda]],dataColor,progress);
+          glowPath([...sdaBranch(spot.sda,sda,scl,chipTop).reverse(),[startX,sda]],spot.device.color,progress);
         }
         if(!addresses.length)label("无 ACK",180,375,22,RED);
       }
