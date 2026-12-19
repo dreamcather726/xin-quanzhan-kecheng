@@ -73,6 +73,10 @@
   .visual-layout.with-code { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr); align-items:center; }
   .code-panel { min-width:0; padding:12px; border-left:1px solid #38393e; background:#141518; align-self:stretch; }
   .code-panel[hidden] { display:none; }
+  @media(min-width:851px) {
+    .visual-layout.with-code { align-items:start; }
+    .code-panel { max-height:clamp(240px,calc(100vh - 405px),440px); overflow:auto; }
+  }
   .code-panel h2 { font-size:14px; margin:0 0 7px; color:var(--muted); }
   .code-panel h2:before { display:none; }
   .code-card { --code-accent:var(--blue); border:1px solid #373a3f; border-radius:7px; padding:9px 11px; background:#101114; }
@@ -193,6 +197,10 @@
   canvas { width:100%; height:auto; display:block; aspect-ratio:1400/500; }
   .code-panel { min-width:0; padding:12px; border-left:1px solid #38393e; background:#141518; align-self:stretch; }
   .code-panel[hidden] { display:none; }
+  @media(min-width:851px) {
+    .visual-layout.with-code { align-items:start; }
+    .code-panel { max-height:clamp(240px,calc(100vh - 405px),440px); overflow:auto; }
+  }
   .code-panel h2 { font-size:14px; margin:0 0 7px; color:var(--muted); }
   .code-card { border:1px solid #373a3f; border-radius:7px; padding:9px 11px; background:#101114; }
   .code-card + .code-card { margin-top:9px; }
@@ -427,6 +435,10 @@
   .transport-story p { overflow-wrap:anywhere; color:var(--muted); }
   .transport-story strong { color:var(--blue); }
   .transport-callout { color:var(--muted); margin-top:10px; font-size:13px; }
+  .transport-settings { margin-bottom:12px; }
+  .transport-settings .transport-form { grid-template-columns:repeat(auto-fit,minmax(min(100%,195px),1fr)); }
+  .mqtt-settings .transport-settings { margin:14px 0 0; }
+  .transport-controls { border-top:0; border-bottom:1px solid #292a2f; }
   .mqtt-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:8px; padding:10px 16px; border-top:1px solid #292a2f; }
   .mqtt-summary[hidden] { display:none; }
   .mqtt-summary div { border:1px solid #414247; border-radius:7px; padding:8px 10px; min-width:0; overflow-wrap:anywhere; }
@@ -461,7 +473,7 @@
       <label class="speed">演示速度 <input id="speed" type="range" min="0.25" max="3" step="0.25" value="1"><output id="speedValue">1×</output></label>
     </div>
   </section>
-  <section class="panel" style="margin-top:14px">
+  <section class="panel transport-settings">
     <div class="panel-head"><h2>场景设置</h2></div>
     <div class="transport-form" id="settings"></div>
     <p class="transport-callout" id="note"></p>
@@ -2368,7 +2380,7 @@ const transportLessons={
       steps.push(event(mode===1?"重传数据段":"发送数据","服务端收到有序字节流。",[0,1],"send",data),event("TCP 确认","接收端确认收到相应的字节。",[1,0],"reply","ACK"));
       if(mode===2){
         const [first,...rest]=Array.from(data);
-        steps.push(event("应用第一次读取","第一次读取先得到消息前半部分，解析器暂存。",[],"reply",first),event("应用第二次读取","剩余内容到达后，应用将两次读取内容合并。",[],"reply",rest.join("")));
+        steps.push(event("应用第一次读取","应用只读到开头的内容，解析器先暂存。",[],"reply",first),event("应用第二次读取","应用读出剩余字节，解析器将两次读取的内容合并。",[],"reply",rest.join("")));
       }else steps.push(event("应用读取","应用从字节流读取数据。",[],"reply",data));
       return {steps,code:["socket = TCP_Connect(host, port)","TCP_Write(socket, "+JSON.stringify(data)+")","while (bytes = TCP_Read(socket)):","    Feed_Application_Parser(bytes)","// 握手、ACK 和重传由 TCP 栈处理"].join("\n")};
     }
@@ -2376,16 +2388,18 @@ const transportLessons={
   udp:{
     tab:"UDP",group:"网络协议",title:"UDP 数据报与乱序",
     subtitle:"直接发送数据报　/　保留报文边界　/　应用判断新旧",
-    nodes:["采样设备","接收仪表"],link:"UDP 数据报",input:"采样内容",initial:"轮速 60",modes:["按顺序到达","丢失 #2","乱序到达"],
+    nodes:["采样设备","网络","接收仪表"],link:"UDP 数据报",input:"采样内容",initial:"轮速 60",modes:["按顺序到达","丢失 #2","乱序到达"],
     note:"编号属于应用数据。这个仪表按序号保留最新状态，旧样本迟到时可以忽略。",
     build(mode,data){
       const order=mode===2?[1,3,2]:[1,2,3],steps=[];
-      if(mode===2)steps.push(event("连续发出 #1、#2、#3","网络中 #2 延迟，接下来按实际到达顺序观察。",[],"control"));
+      for(const seq of [1,2,3]){
+        steps.push(event("发送 #"+seq,"采样设备按 #1、#2、#3 的顺序发送，每个样本是一条独立数据报。",[0,1],"send","#"+seq+"  "+data));
+      }
       for(const seq of order){
         const lost=mode===1&&seq===2,stale=mode===2&&seq===2;
-        steps.push(event(lost?"数据报 #2 丢失":"数据报 #"+seq,lost?"接收端没看到 #2，UDP 层不自动重传。":stale?"#2 晚于 #3 到达，应用保留较新的 #3。":"一个完整数据报到达，仪表更新到样本 #"+seq+".",lost?[0,1,0.6]:[0,1],lost?"error":stale?"control":"send","#"+seq+"  "+data));
+        steps.push(event(lost?"途中丢失 #2":"到达 #"+seq,lost?"接收端没看到 #2，UDP 层不自动重传。":stale?"#2 晚于 #3 到达，应用忽略旧样本，继续显示 #3。":"一个完整数据报到达，仪表更新到样本 #"+seq+"。",lost?[1,2,0.6]:[1,2],lost?"error":stale?"control":"reply","#"+seq+"  "+data));
       }
-      return {steps,code:["for (seq in [1, 2, 3]):","    UDP_Send({seq, data: "+JSON.stringify(data)+"})","ON_RECEIVE(packet):","    if (packet.seq > latest):","        latest = packet.seq; Update(packet.data)"].join("\n")};
+      return {steps,links:[[0,1,"按序发送"],[1,2,"实际到达"]],code:["for (seq in [1, 2, 3]):","    UDP_Send({seq, data: "+JSON.stringify(data)+"})","latest = 0","ON_RECEIVE(packet):","    if (packet.seq > latest):","        latest = packet.seq","        Update(packet.data)"].join("\n")};
     }
   },
   http:{
@@ -2485,7 +2499,7 @@ function mountTransport(root,lesson){
   const {send,reply,control,error,broker}=transportColors;
   const nodeColors=[send,lesson.bus?reply:broker,lesson.bus?broker:reply,"#ff8ac5"];
   const duration=1250, gap=650;
-  let plan=null,index=0,age=0,last=null,playing=false,stepping=false,wait=0,frame=null,previous=null;
+  let plan=null,previewPlan=null,index=0,age=0,last=null,playing=false,stepping=false,wait=0,frame=null,previous=null;
   let speed=1,completed=0;
   const isMqtt=lesson===transportLessons.mqtt;
   $("title").textContent=lesson.title;
@@ -2502,6 +2516,12 @@ function mountTransport(root,lesson){
     topicField=document.createElement("input");
     topicField.id="mqttTopic";topicField.type="text";topicField.value="robot/01/speed";topicField.maxLength=80;
     fields.splice(1,0,["发布主题（Topic）",topicField]);
+  }else{
+    const stage=root.querySelector(".stage"),settings=root.querySelector(".transport-settings");
+    const toolbar=$("send").closest(".toolbar");
+    toolbar.classList.add("transport-controls");
+    stage.before(settings);
+    stage.prepend(toolbar);
   }
   for(const [caption,field] of fields){
     const fieldLabel=document.createElement("label");
@@ -2527,6 +2547,10 @@ function mountTransport(root,lesson){
     $("status").textContent=text;$("status").dataset.error=String(isError);
   }
   function current(){return plan?.steps[index]||null;}
+  function displayedEvent(){
+    const pending=current();
+    return pending&&(playing||age>0||!last)?pending:last;
+  }
   function renderMqttSummary(){
     const summary=$("mqttSummary");
     const state=last?.mqtt;
@@ -2547,7 +2571,7 @@ function mountTransport(root,lesson){
     }
   }
   function render(){
-    const pending=current(), shown=(playing?pending:last)||pending;
+    const pending=current(), shown=displayedEvent();
     const controlsLocked=Boolean(pending)||wait>0;
     value.disabled=mode.disabled=controlsLocked;
     if(isMqtt){topicField.disabled=controlsLocked;renderMqttSummary();}
@@ -2571,8 +2595,13 @@ function mountTransport(root,lesson){
     }
   }
   function updateCode(){
-    try { $("code").textContent=(plan||makePlan()).code; }
-    catch(e){ $("code").textContent="// "+e.message; }
+    try {
+      previewPlan=plan||makePlan();
+      $("code").textContent=previewPlan.code;
+    }catch(e){
+      previewPlan=null;
+      $("code").textContent="// "+e.message;
+    }
   }
   function start(single=false){
     try {
@@ -2609,7 +2638,7 @@ function mountTransport(root,lesson){
   }
   function drawMqtt(){
     const positions=[[185,212],[698,212],[1208,115],[1208,310]],w=245,h=98;
-    const step=current(),shown=playing&&step?step:last||step;
+    const step=current(),shown=displayedEvent();
     const progress=shown===step&&step?Math.min(age/duration,1):1;
     const routes=shown?.route.length?(Array.isArray(shown.route[0])?shown.route:[shown.route]):[];
     const activeColor=transportColors[shown?.type]||send;
@@ -2644,13 +2673,12 @@ function mountTransport(root,lesson){
   function draw(){
     fitCanvas();ctx.fillStyle="#0d0e10";ctx.fillRect(0,0,1400,500);
     if(isMqtt){drawMqtt();return;}
-    let preview=plan;
-    if(!preview){try{preview=makePlan();}catch{}}
+    const preview=plan||previewPlan;
     const visible=lesson.nodes.map((name,i)=>({name,i})).filter(({i})=>!preview?.hide?.includes(i));
     const centers=new Map(visible.map(({i},n)=>[i,visible.length===1?700:200+n*1000/(visible.length-1)]));
     const middle=205,half=130;
     const links=preview?.links||visible.slice(1).map(({i},n)=>[visible[n].i,i,lesson.link]);
-    const pending=current(), shown=playing&&pending?pending:last||pending;
+    const pending=current(), shown=displayedEvent();
     const routes=shown?.route?.length?(Array.isArray(shown.route[0])?shown.route:[shown.route]):[];
     const color=transportColors[shown?.type]||send;
     const progress=shown===pending&&pending?Math.min(age/duration,1):1;
@@ -2683,7 +2711,7 @@ function mountTransport(root,lesson){
     for(const {name,i} of visible){
       const x=centers.get(i), transmitting=routes.some(path=>path[0]===i);
       const receiving=routes.some(path=>path.at(-1)===i);
-      const arrived=receiving&&shown?.type!=="error"&&progress>=1;
+      const arrived=receiving&&progress>=1;
       box(x-half,middle-55,2*half,110,arrived?color:transmitting&&progress<1?nodeColors[i]:nodeColors[i]+"99",arrived||transmitting&&progress<1);
       label(name,x,middle-9,visible.length>=4?25:30,nodeColors[i]);
       const state=arrived?"已到达":transmitting&&progress<1?"发送中":receiving&&progress<1?"等待到达":"就绪";
@@ -2693,9 +2721,11 @@ function mountTransport(root,lesson){
       if(!n)return [[x-14,middle+55],[x-14,busY[0]]];
       return [[x+14,middle+55],[x+14,busY[0]-7],[x+21,busY[0]],[x+14,busY[0]+7],[x+14,busY[1]]];
     }
-    if(shown&&progress<1){
+    if(shown){
       for(const route of routes){
         const [from,to,limit]=route;
+        const interrupted=route.some(value=>!Number.isInteger(value));
+        if(progress>=1&&!interrupted)continue;
         const a=centers.get(from), b=centers.get(to);
         if(lesson.bus){
           for(const n of busY.keys()){
@@ -2707,8 +2737,10 @@ function mountTransport(root,lesson){
           const hop=Math.min(hops.length-2,Math.floor(position));
           const sender=hops[hop],receiver=hops[hop+1];
           const path=linkPath(sender,receiver);
-          const head=glowPath(path,color,(position-hop)*(Number.isInteger(limit)?1:limit??1));
-          if(head&&path.length===2)label(centers.get(receiver)>centers.get(sender)?"→":"←",head[0],middle+23,23,color);
+          const routeColor=interrupted?error:color;
+          const head=glowPath(path,routeColor,(position-hop)*(interrupted?limit:1));
+          if(head&&path.length===2)label(centers.get(receiver)>centers.get(sender)?"→":"←",head[0],middle+23,23,routeColor);
+          if(head&&interrupted&&progress>=1)label("未到达",head[0],middle+53,20,error);
         }
       }
     }
@@ -2718,8 +2750,7 @@ function mountTransport(root,lesson){
         const parts=Array.from(shown.payload);
         label(parts.length>56?parts.slice(0,55).join("")+"…":shown.payload,700,445,24,color);
       }
-      if(shown.type==="error"&&last===shown)label("异常",700,354,19,error);
-    }else label(lesson.link,700,400,23,control);
+    }
   }
   function animate(now){
     const dt=previous===null?0:Math.min(80,now-previous);
