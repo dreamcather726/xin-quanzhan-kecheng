@@ -38,6 +38,7 @@
       <button id="tab-can" role="tab" aria-selected="false" aria-controls="module-can" data-module="can" tabindex="-1">CAN</button>
     </div>
     <div class="extra-group" id="protocolGroups"></div>
+    <button id="teaching" aria-pressed="false">教学模式</button>
     <button id="fullscreen">全屏演示</button>
     <span id="fullscreenHint" role="status" hidden></span>
   </div>
@@ -458,6 +459,7 @@
       <aside class="code-panel" id="codePanel" hidden>
         <h2>通用伪代码</h2>
         <div class="code-card"><h3 id="codeTitle"></h3><pre id="code"></pre></div>
+        <div class="code-card"><h3>分阶段执行伪代码</h3><pre id="phaseCode"></pre></div>
       </aside>
     </div>
     <div id="mqttSummary" class="mqtt-summary" aria-label="MQTT 主题与投递状态" hidden></div>
@@ -482,9 +484,84 @@
 </template>
 <script>
 "use strict";
+// Visual aids share the simulator's actual phase and data.
+const lessonStyle = `
+  .code-line { display:block; padding:2px 4px; border-left:3px solid transparent; }
+  .code-line.active { color:#fff; background:#17434b; border-color:#37ebff; }
+  .frame-view { padding:10px 15px; border-top:1px solid #38393e; }
+  .frame-view[hidden] { display:none; }
+  .frame-view h3 { font-size:14px; margin:0 0 7px; color:#b8bbc3; }
+  .frame-fields { display:flex; flex-wrap:wrap; gap:7px; align-items:stretch; }
+  .frame-field { min-width:70px; padding:5px 9px; border:1px solid currentColor; border-radius:6px; overflow-wrap:anywhere; }
+  .frame-field small { display:block; color:#b8bbc3; }
+  .frame-field b { font:14px Consolas,"Microsoft YaHei",monospace; }
+  .frame-field.active { background:#23434a; box-shadow:0 0 8px currentColor; }
+  .frame-field input { width:100%; min-width:65px; }
+  .frame-view p { color:#a5a8b0; font-size:12px; margin:7px 0 0; }
+  :host-context(body.teaching) main { max-width:none; padding:8px 16px; }
+  :host-context(body.teaching) main > header,
+  :host-context(body.teaching) main > .panels,
+  :host-context(body.teaching) main > .ports,
+  :host-context(body.teaching) main > .panel,
+  :host-context(body.teaching) main > .info { display:none; }
+  :host-context(body.teaching) canvas { max-width:100%; max-height:calc(100vh - 220px); object-fit:contain; }
+  :host-context(body.teaching) .visual-layout.with-code { grid-template-columns:minmax(0,2fr) minmax(270px,1fr); align-items:center; }
+  :host-context(body.teaching) .toolbar { position:sticky; bottom:0; z-index:2; }
+  @media(max-width:850px) { :host-context(body.teaching) .visual-layout.with-code { grid-template-columns:1fr; } }
+`;
+function highlightLines(pre, pattern) {
+  if(!pre || pre.closest(".code-panel")?.hidden)return;
+  const source=pre.textContent;
+  if(pre._source!==source || !pre.querySelector(".code-line")){
+    pre._source=source;
+    pre.replaceChildren(...source.split("\n").map((line,i,lines)=>{
+      const span=document.createElement("span");
+      span.className="code-line";span.textContent=line+(i<lines.length-1?"\n":"");return span;
+    }));
+  }
+  let first=null;
+  for(const line of pre.children){
+    const active=!!pattern&&pattern.test(line.textContent);
+    if(active&&!line.classList.contains("active")&&!first)first=line;
+    line.classList.toggle("active",active);
+  }
+  if(first){
+    const panel=pre.closest(".code-panel");
+    const rect=first.getBoundingClientRect(), view=panel.getBoundingClientRect();
+    if(rect.top<view.top||rect.bottom>view.bottom)panel.scrollTop+=rect.top-view.top-32;
+  }
+}
+function installFrameView(root){
+  const panel=document.createElement("section");
+  panel.className="frame-view";panel.hidden=true;
+  const heading=document.createElement("h3");heading.textContent="当前传输数据解析";
+  const fields=document.createElement("div");fields.className="frame-fields";
+  const note=document.createElement("p");
+  panel.append(heading,fields,note);
+  root.querySelector(".visual-layout").after(panel);
+  const toggle=document.createElement("input");toggle.type="checkbox";
+  const label=document.createElement("label");label.append(toggle,"数据解析");
+  root.getElementById("showCode").closest("label").after(label);
+  toggle.addEventListener("change",()=>{panel.hidden=!toggle.checked;});
+  let previous="";
+  return (items,detail="")=>{
+    if(panel.hidden)return;
+    const signature=JSON.stringify([items,detail]);
+    if(signature===previous)return;
+    previous=signature;
+    fields.replaceChildren(...items.map(([name,value,active,color],i)=>{
+      const field=document.createElement("div");field.className="frame-field"+(active?" active":"");
+      field.style.color=color||["#37ebff","#ffce66","#baff59","#c193ff","#ff8ac5"][i%5];
+      const title=document.createElement("small"),content=document.createElement("b");
+      title.textContent=name;content.textContent=value;field.append(title,content);return field;
+    }));
+    note.textContent=detail;
+  };
+}
 
 function mountUART(root) {
   const $ = id => root.getElementById(id);
+  const frameView=installFrameView(root);
   const canvas = $("diagram");
   const ctx = canvas.getContext("2d");
   const WIDTH = 1400, HEIGHT = 500;
@@ -748,6 +825,25 @@ function mountUART(root) {
     ctx.restore();
   }
   function draw() {
+    const fields=[];
+    for(let i=0;i<2;i++){
+      const lane=lanes[i];
+      highlightLines($("code"+i),lane&&lanes[1-i]?.valid?/UART_Send|UART_ReadByte|Process_Data/:lane?/UART_Send/:lanes[1-i]?.valid?/UART_ReadByte|Process_Data/:null);
+      let bytes;
+      try{bytes=lane?.bytes||parsePayload(i);}catch{continue;}
+      const prefix=names[i]+" · ";
+      const cursor=lane?.delivered??-1;
+      if(bytes.length>=5&&bytes[0]===0xAA&&bytes[1]===0x55){
+        const validLength=bytes[2]===bytes.length-4;
+        const crc=bytes.slice(2,-1).reduce((a,b)=>a^b,0);
+        fields.push([prefix+"帧头",hex(bytes.slice(0,2)),cursor>=0&&cursor<2,colors[i]],
+          ["长度",hex([bytes[2]])+(validLength?"":" · 不匹配"),cursor===2],
+          ["命令",hex([bytes[3]]),cursor===3],
+          ["数据",hex(bytes.slice(4,-1))||"—",cursor>=4&&cursor<bytes.length-1],
+          ["异或校验",hex(bytes.slice(-1))+(crc===bytes.at(-1)?" · 正确":" · 应为 "+hex([crc])),cursor===bytes.length-1]);
+      }else fields.push([prefix+"原始字节",hex(bytes),!!lane,colors[i]]);
+    }
+    frameView(fields,"教学协议 AA 55 + 长度（命令与数据字节数）+ 命令 + 数据 + XOR（长度至数据）。直接编辑下方 HEX 发送内容即可修改各字段。");
     fitCanvas();
     ctx.fillStyle="#0d0e10"; ctx.fillRect(0,0,WIDTH,HEIGHT);
     const yValues=[157,264,370];
@@ -878,6 +974,7 @@ function createBusPainter(canvas, WIDTH, HEIGHT) {
 }
 
 function mountI2C(root) {
+  const frameView=installFrameView(root);
   const $ = id => root.getElementById(id);
   const canvas = $("diagram");
   const ctx = canvas.getContext("2d");
@@ -1238,6 +1335,10 @@ function mountI2C(root) {
     fitCanvas();ctx.fillStyle="#0d0e10";ctx.fillRect(0,0,WIDTH,HEIGHT);
     const sda=125,scl=205,chipTop=335,startX=310,endX=1330;
     const spots=locations(), current=transaction?transaction.phases[transaction.index]:null;
+    const shownPhase=current||lastPhase;
+    highlightLines($("masterCode"),shownPhase?/I2C_WriteRead|I2C_Write\(/:null);
+    highlightLines($("slaveCode"),shownPhase?.kind==="addressAck"||shownPhase?.kind==="ack"||shownPhase?.kind==="writeAck"?/ACK\(/:shownPhase?.kind==="read"?/I2C_Send/:shownPhase?.kind==="write"?/Write_Registers/:null);
+    frameView(shownPhase?[[ "阶段",shownPhase.label,true],["方向",shownPhase.direction==="in"?"从设备 → 主机":"主机 → 从设备"],["总线字节",shownPhase.byte==null?"—":hexByte(shownPhase.byte)]]:[],"I²C 地址字节包含 7 位地址与读写位，ACK/NACK 是独立应答位。");
     const progress=current?Math.min(1,transaction.age/duration(current)):0;
     const replyColor=transaction?.plan.matches.length===1?transaction.plan.matches[0].color:GREEN;
     const dataColor=current?.error||current?.collision?RED:current?.direction==="in"?replyColor:BLUE;
@@ -1363,6 +1464,7 @@ function mountI2C(root) {
 }
 
 function mountSPI(root) {
+  const frameView=installFrameView(root);
   const $=id=>root.getElementById(id);
   const canvas=$("diagram"),ctx=canvas.getContext("2d");
   const WIDTH=1400,HEIGHT=565;
@@ -1698,6 +1800,9 @@ function mountSPI(root) {
   function draw(){
     fitCanvas();ctx.fillStyle="#0d0e10";ctx.fillRect(0,0,WIDTH,HEIGHT);
     const spots=locations(),phase=currentPhase(),plan=transaction?.plan,exchange=displayedExchange();
+    highlightLines($("masterCode"),phase?.kind==="select"?/LOW;|CS_Low/:phase?.kind==="exchange"?/SPI_Transfer/:phase?.kind==="release"?/HIGH;|CS_High/:null);
+    highlightLines($("slaveCode"),phase?.kind==="select"?/ON_CS_LOW/:phase?.kind==="exchange"?/SPI_Receive|SPI_Reply_Next_Byte|Process_Data/:phase?.kind==="release"?/ON_CS_HIGH|HIGH_Z/:null);
+    frameView(phase&&phase.kind!=="exchange"?[["片选",phase.label,true]]:exchange?[["字节",exchange.index+1+" / "+exchange.total],["MOSI",exchange.tx,true],...exchange.replies.map(r=>["MISO · "+r.device.name,r.value,true,r.device.color])]:[],"SPI 片选有效时，每个字节通过 MOSI 和 MISO 同步交换。");
     const progress=phase?Math.min(1,transaction.age/duration(phase)):0;
     const selected=item=>!!plan?.targets.includes(item);
     for(const y of [SCLK,MOSI,MISO])line([[START,y],[END,y]],"#ededee",3.5);
@@ -1835,6 +1940,7 @@ function mountSPI(root) {
 }
 
 function mountCAN(root){
+  const frameView=installFrameView(root);
   const $=id=>root.getElementById(id);
   const canvas=$("diagram"),ctx=canvas.getContext("2d");
   const WIDTH=1400,HEIGHT=545;
@@ -2166,6 +2272,9 @@ function mountCAN(root){
   function draw(){
     fitCanvas();ctx.fillStyle="#0d0e10";ctx.fillRect(0,0,WIDTH,HEIGHT);
     const spots=locations(),phase=currentPhase(),progress=phase?Math.min(1,batch.age/duration(phase)):0;
+    highlightLines($("senderCode"),phase&&phase.kind!=="idle"?/CAN_Send/:null);
+    highlightLines($("receiverCode"),phase?.kind==="broadcast"?/CAN_Read|Process_Data/:null);
+    frameView(phase?[["阶段",phase.label,true],...(phase.winner?[["标准 ID",idText(phase.winner.id)],["DLC",phase.winner.bytes.length],["DATA",phase.winner.bytes.map(b=>b.toString(16).padStart(2,"0").toUpperCase()).join(" "),phase.kind==="broadcast"]]:[])]:[],"CAN 控制器自动处理仲裁、CRC 和 ACK；此处展示实际模拟的字段。");
     line([[55,H],[1345,H]],"#ededee",4);line([[55,L],[1345,L]],"#ededee",4);
     termination(55);termination(1345);
     label("CAN_H",73,H-17,21,"#e8eaef","left");label("CAN_L",73,L+18,21,"#e8eaef","left");
@@ -2274,6 +2383,33 @@ function modbusFrame(bytes){
   return hexBytes([...bytes,crc&255,crc>>>8]);
 }
 const transportLessons={
+  robot:{
+    tab:"机器人综合实验",group:"综合实验",title:"机器人控制与反馈链路",
+    subtitle:"上位机控制　/　底盘执行　/　传感器反馈　/　云端上报",
+    nodes:["上位机","ESP32","STM32","IMU","SPI 传感器","智能电机","云端 Broker"],
+    link:"综合通信",input:"目标轮速（RPM）",initial:"60",numeric:true,
+    modes:["完整控制与反馈","CAN 电机无应答"],
+    note:"教学示例使用 TCP 下发、UART 转发、I²C 和 SPI 读取传感器、CAN 控制电机、MQTT 上报；反馈数值为模拟值。",
+    build(mode,data){
+      const target="TARGET "+data+" RPM", feedback="RPM "+data;
+      const steps=[
+        event("TCP 下发目标","上位机经已建立的 TCP 连接发送目标轮速。",[0,1],"send",target),
+        event("UART 转发","ESP32 将控制指令转交 STM32。",[1,2],"send",target),
+        event("I²C 寻址读取","STM32 访问 IMU 的寄存器。",[2,3],"control","0x68 / 0x75"),
+        event("IMU 应答","读取模拟姿态信息。",[3,2],"reply","YAW 0°"),
+        event("SPI 交换","STM32 拉低片选并读取传感器。",[[2,4],[4,2]],"control","TX 9F / RX 12"),
+        event("CAN 电机指令","将目标轮速发送给电机。",mode?[2,5,0.65]:[2,5],mode?"error":"send",target)
+      ];
+      if(mode)steps.push(event("电机无应答","STM32 等待超时，报告故障。",[],"error"));
+      else steps.push(event("CAN 轮速反馈","电机返回模拟实际轮速。",[5,2],"reply",feedback));
+      const result=mode?"FAULT CAN TIMEOUT":feedback;
+      steps.push(event("UART 上报状态","STM32 将实际状态反馈给 ESP32。",[2,1],"reply",result),
+        event("TCP 返回上位机","上位机显示机器人状态。",[1,0],"reply",result),
+        event("MQTT 上报云端","ESP32 发布机器人状态到主题 robot/01/status。",[1,6],"broker",result));
+      return {steps,links:[[0,1,"Wi-Fi / TCP"],[1,2,"UART"],[2,3,"I²C"],[2,4,"SPI"],[2,5,"CAN"],[1,6,"MQTT"]],
+        code:["target = TCP_Read()", "UART_Send(target)", "imu = I2C_Read(0x68, 0x75)", "sensor = SPI_Transfer(0x9F)", "CAN_Send(target)", "status = CAN_ReadOrTimeout()", "UART_Send(status)", "TCP_Send(status)", "MQTT_Publish(\"robot/01/status\", status)"].join("\n")};
+    }
+  },
   rs485:{
     tab:"RS-485 / Modbus",group:"有线扩展",title:"RS-485 与 Modbus RTU",
     subtitle:"A/B 差分总线　/　两线半双工　/　站号轮询",
@@ -2493,6 +2629,7 @@ const transportLessons={
 };
 
 function mountTransport(root,lesson){
+  const frameView=installFrameView(root);
   const $=id=>root.getElementById(id);
   const canvas=$("diagram"),ctx=canvas.getContext("2d");
   const {fitCanvas,label,line,dot,box,glowPath}=createBusPainter(canvas,1400,500);
@@ -2583,6 +2720,15 @@ function mountTransport(root,lesson){
     $("eventName").textContent=shown?.name||"准备发送";
     $("eventDetail").textContent=shown?.detail||"选择场景后点击开始发送，或使用单步查看每一段流光。";
     $("eventName").style.color=shown?transportColors[shown.type]:"";
+    const phaseCode=$("phaseCode");
+    if(phaseCode){
+      for(const line of phaseCode.children)line.classList.toggle("active",Number(line.dataset.index)===plan?.steps.indexOf(shown));
+      const active=phaseCode.querySelector(".active");
+      if(active&&!phaseCode.closest(".code-panel").hidden){
+        const panel=phaseCode.closest(".code-panel"),rect=active.getBoundingClientRect(),view=panel.getBoundingClientRect();
+        if(rect.top<view.top||rect.bottom>view.bottom)panel.scrollTop+=rect.top-view.top-32;
+      }
+    }
     const log=$("steps");log.replaceChildren();
     for(const entry of plan?.steps.slice(0,index)||[]){
       const chip=document.createElement("span");chip.textContent=entry.name;
@@ -2598,9 +2744,18 @@ function mountTransport(root,lesson){
     try {
       previewPlan=plan||makePlan();
       $("code").textContent=previewPlan.code;
+      const phaseCode=$("phaseCode");
+      phaseCode.replaceChildren(...previewPlan.steps.map((entry,i)=>{
+        const line=document.createElement("span");line.className="code-line";line.dataset.index=i;
+        const routes=entry.route.length?(Array.isArray(entry.route[0])?entry.route:[entry.route]):[];
+        const transfers=routes.map(route=>lesson.nodes[route[0]]+" → "+lesson.nodes[route.filter(Number.isInteger).at(-1)]);
+        line.textContent=(transfers.length?"Transfer("+JSON.stringify(transfers.join(" / "))+", "+JSON.stringify(entry.payload||entry.name)+")":"Process("+JSON.stringify(entry.name)+")")+"\n";
+        return line;
+      }));
     }catch(e){
       previewPlan=null;
       $("code").textContent="// "+e.message;
+      $("phaseCode").replaceChildren();
     }
   }
   function start(single=false){
@@ -2671,8 +2826,56 @@ function mountTransport(root,lesson){
     }
   }
   function draw(){
+    const entry=displayedEvent();
+    const fields=entry?[["阶段",entry.name,true]]:[];
+    if(entry){
+      if(lesson===transportLessons.rs485&&entry.payload){
+        const bytes=entry.payload.split(" ");
+        fields.push(["站号",bytes[0]],["功能码",bytes[1]],["数据字段",bytes.slice(2,-2).join(" "),true],["CRC（低字节在前）",bytes.slice(-2).join(" ")]);
+      }else if(lesson===transportLessons.udp&&entry.payload){
+        const [seq,...data]=entry.payload.split(" ");
+        fields.push(["应用序号",seq],["数据报内容",data.join(" ").trim(),true]);
+      }else fields.push(["数据",entry.payload||"—",true,transportColors[entry.type]]);
+      if(isMqtt){
+        fields.push(["发布主题",plan?.topic||topicField.value],["QoS",String(plan?.qos??0)]);
+      }
+    }
+    frameView(fields,"当前阶段实际传输的教学数据。");
     fitCanvas();ctx.fillStyle="#0d0e10";ctx.fillRect(0,0,1400,500);
     if(isMqtt){drawMqtt();return;}
+    if(lesson===transportLessons.robot){
+      const positions=[[140,220],[450,220],[855,220],[1235,85],[1235,220],[1235,355],[450,75]];
+      const links=(plan||previewPlan)?.links||[];
+      const pending=current(),shown=displayedEvent(),progress=shown===pending&&pending?Math.min(age/duration,1):1;
+      const routes=shown?.route.length?(Array.isArray(shown.route[0])?shown.route:[shown.route]):[];
+      const activeColor=transportColors[shown?.type]||send;
+      function edge(a,b){
+        const [x,y]=positions[a],[tx,ty]=positions[b];
+        if(x===tx)return [[x,y+Math.sign(ty-y)*38],[tx,ty-Math.sign(ty-y)*38]];
+        const direction=Math.sign(tx-x),start=x+direction*107,end=tx-direction*107,mid=(start+end)/2;
+        return [[start,y],[mid,y],[mid,ty],[end,ty]];
+      }
+      for(const [a,b,name] of links){
+        const path=edge(a,b);line(path,"#777b81",3);
+        const [x,y]=positions[a],[tx,ty]=positions[b];
+        label(name,x===tx?x+70:(x+tx)/2,x===tx?(y+ty)/2:ty-17,16,"#a5a8b0");
+      }
+      for(const [i,[x,y]] of positions.entries()){
+        const arrived=progress>=1&&routes.some(r=>r.at(-1)===i),sending=progress<1&&routes.some(r=>r[0]===i);
+        const color=arrived||sending?activeColor:nodeColors[i%nodeColors.length];
+        box(x-105,y-38,210,76,color,arrived||sending);label(lesson.nodes[i],x,y-5,25,color);
+        label(arrived?"已到达":sending?"发送中":"就绪",x,y+20,15,"#a5a8b0");
+      }
+      for(const [a,b,limit] of routes){
+        if(progress<1||limit!==undefined){
+          const head=glowPath(edge(a,b),activeColor,progress*(limit??1));
+          if(limit!==undefined&&progress>=1&&head)label("未到达",head[0],head[1]+24,17,error);
+        }
+      }
+      label(shown?.name||"准备下发控制指令",700,421,26,activeColor);
+      label(shown?.payload||"",700,460,24,activeColor);
+      return;
+    }
     const preview=plan||previewPlan;
     const visible=lesson.nodes.map((name,i)=>({name,i})).filter(({i})=>!preview?.hide?.includes(i));
     const centers=new Map(visible.map(({i},n)=>[i,visible.length===1?700:200+n*1000/(visible.length-1)]));
@@ -2780,7 +2983,7 @@ function mountTransport(root,lesson){
   });
   $("showCode").addEventListener("change",()=>{
     const visible=$("showCode").checked;
-    $("codePanel").hidden=!visible;$("visualLayout").classList.toggle("with-code",visible);updateCode();
+    $("codePanel").hidden=!visible;$("visualLayout").classList.toggle("with-code",visible);updateCode();render();
   });
   $("speed").addEventListener("input",()=>{speed=Number($("speed").value);$("speedValue").textContent=speed+"×";});
   function handleKeydown(event){
@@ -2844,6 +3047,7 @@ function openModule(key, focus=false) {
       root.append(style.cloneNode(true));
     }
     root.append(template.content.cloneNode(true));
+    const sharedStyle=document.createElement("style");sharedStyle.textContent=lessonStyle;root.append(sharedStyle);
     modules[key]=moduleDefinitions[key](root);
   }
   host.hidden=false;
@@ -2882,6 +3086,11 @@ document.getElementById("fullscreen").addEventListener("click",async()=>{
     const hint=document.getElementById("fullscreenHint");
     hint.textContent="当前浏览器无法进入全屏，可按 F11";hint.hidden=false;
   }
+});
+document.getElementById("teaching").addEventListener("click",()=>{
+  const enabled=document.body.classList.toggle("teaching");
+  const button=document.getElementById("teaching");
+  button.textContent=enabled?"退出教学模式":"教学模式";button.setAttribute("aria-pressed",String(enabled));
 });
 document.addEventListener("fullscreenchange",()=>{
   document.getElementById("fullscreen").textContent=document.fullscreenElement?"退出全屏":"全屏演示";
