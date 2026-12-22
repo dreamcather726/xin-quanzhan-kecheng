@@ -1,0 +1,1429 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROS 2 全景架构可视化实验室</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg:#0b131e; --panel:#111e2b; --soft:#172637; --line:#2a3e52;
+  --text:#eaf3f8; --muted:#a7bbcd; --cyan:#69e6ed; --violet:#c1a8ff;
+  --green:#80e1b1; --amber:#ffd28b; --red:#ff979f;
+  font: 15px/1.55 "Instrument Sans","Microsoft YaHei","Segoe UI",sans-serif;
+  background:var(--bg); color:var(--text);
+}
+* { box-sizing:border-box; }
+body { margin:0; }
+[hidden] { display:none !important; }
+button,select,input { font:inherit; color:inherit; }
+button,select,input { border:1px solid var(--line); background:var(--soft); border-radius:7px; padding:7px 11px; }
+button { cursor:pointer; }
+button:hover:not(:disabled), select:hover { border-color:var(--cyan); }
+button:focus-visible,select:focus-visible,input:focus-visible,svg [tabindex]:focus-visible { outline:2px solid var(--cyan); outline-offset:3px; }
+button:disabled { cursor:default; opacity:.44; }
+button.primary { background:var(--cyan); color:#07252e; border-color:var(--cyan); font-weight:700; }
+header { border-bottom:1px solid var(--line); background:#0e1824; }
+header .bar { min-height:59px; margin:auto; max-width:1680px; padding:9px 26px; display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+header strong { letter-spacing:.04em; }
+header .tag { font-size:12px; color:var(--muted); padding-left:12px; border-left:1px solid var(--line); }
+.spacer { flex:1; }
+main { width:min(100% - 48px,1550px); margin:26px auto 36px; }
+#home { max-width:984px; margin:clamp(24px,7vh,84px) auto; }
+h1,h2,h3,p { margin:0; }
+h1 { font-size:clamp(30px,4.5vw,55px); letter-spacing:-.045em; line-height:1.14; }
+.lead { color:var(--muted); margin:14px 0 30px; font-size:16px; }
+.cards { display:grid; gap:12px; }
+.card { --accent:var(--cyan); text-align:left; padding:18px clamp(14px,3vw,27px); display:grid; grid-template-columns:56px minmax(0,1fr) auto; align-items:center; gap:17px; background:linear-gradient(100deg,color-mix(in srgb,var(--accent) 9%,var(--panel)),var(--panel) 55%); border:1px solid color-mix(in srgb,var(--accent) 44%,var(--line)); border-radius:12px; }
+.card:hover:not(:disabled) { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 12%,var(--panel)); }
+.card.arch { --accent:var(--violet); } .card.net { --accent:var(--green); }
+.card .symbol { display:grid; place-items:center; width:50px; height:50px; border-radius:12px; color:var(--accent); background:color-mix(in srgb,var(--accent) 11%,var(--panel)); font-size:26px; }
+.card strong { display:block; font-size:20px; margin-bottom:3px; }
+.card .copy { color:var(--muted); }
+.card .level { color:var(--accent); white-space:nowrap; font-size:13px; }
+.home-footer { margin-top:23px; color:var(--muted); display:flex; gap:11px; align-items:center; flex-wrap:wrap; }
+.work-head { display:flex; align-items:end; justify-content:space-between; gap:15px; flex-wrap:wrap; margin-bottom:16px; }
+.work-head h1 { font-size:clamp(26px,3vw,38px); }
+.work-head p { color:var(--muted); margin-top:5px; }
+.workspace { display:grid; grid-template-columns:minmax(0,1fr) minmax(235px,305px); gap:14px; align-items:start; }
+.pane { border:1px solid var(--line); border-radius:12px; background:var(--panel); overflow:hidden; }
+.toolbar,.pane-title { display:flex; align-items:center; flex-wrap:wrap; padding:10px 14px; gap:8px; border-bottom:1px solid var(--line); }
+.toolbar label,.controls label { color:var(--muted); }
+.toolbar button,.toolbar select { font-size:13px; }
+.readout { color:var(--cyan); font:13px/1.2 Consolas,monospace; margin-left:auto; white-space:nowrap; }
+#graph-scroll { overflow:auto; height:clamp(254px,49vh,545px); background:#0d1926; }
+#diagram { width:100%; height:100%; display:block; }
+#timeline { display:block; width:100%; min-height:80px; border-top:1px solid var(--line); }
+#side { max-height:calc(100vh - 170px); overflow:auto; }
+.controls { display:grid; gap:9px; padding:13px; border-bottom:1px solid var(--line); }
+.controls label { display:grid; gap:4px; font-size:13px; }
+.controls select,.controls input { width:100%; min-width:0; }
+.controls .row { display:flex; flex-wrap:wrap; gap:6px; }
+.controls .row button { flex:1 1 auto; }
+#detail { padding:13px; overflow-wrap:anywhere; }
+#detail h3 { font-size:15px; margin-bottom:6px; }
+#detail p { color:var(--muted); font-size:13px; margin-bottom:8px; }
+#detail pre { color:var(--cyan); font:13px/1.6 Consolas,"Microsoft YaHei",monospace; white-space:pre-wrap; margin:0 0 9px; }
+#detail svg { display:block; width:100%; margin:8px 0 13px; border:1px solid var(--line); border-radius:8px; background:#0d1926; }
+#lab-title:focus { outline:none; }
+.events { margin:14px 0 0; }
+#records { padding:6px 10px; max-height:163px; overflow:auto; display:grid; gap:3px; }
+.event { text-align:left; border-color:transparent; background:transparent; padding:4px 6px; display:grid; grid-template-columns:85px 1fr; gap:10px; font-size:13px; }
+.event time { color:var(--cyan); font-family:Consolas,monospace; }
+.event[aria-pressed="true"] { border-color:var(--cyan); }
+.muted { color:var(--muted); }
+#notice { margin-top:9px; color:var(--amber); }
+svg text { font-family:"Microsoft YaHei","Segoe UI",sans-serif; }
+svg [tabindex] { cursor:pointer; }
+svg [tabindex]:focus-visible rect, svg [data-picked] rect { stroke:var(--cyan); stroke-width:2.2; }
+@media(max-width:850px) {
+  main { width:calc(100% - 24px); margin-top:16px; }
+  header .bar { padding-inline:12px; }
+  .workspace { grid-template-columns:1fr; }
+  #side { max-height:none; }
+}
+@media(max-width:490px) { .card { grid-template-columns:38px 1fr; gap:9px; } .card .level { grid-column:2; } .card .symbol { width:36px; height:36px; } }
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <strong>M03 · ROS 2</strong><span class="tag">Jazzy 教学模拟</span><span class="spacer"></span>
+  <button id="home-link" hidden>实验室首页</button><button id="fullscreen">全屏</button>
+</div></header>
+<main>
+<section id="home">
+  <h1>ROS 2 可视化实验室</h1>
+  <p class="lead">选择一个实验，从节点收发消息开始，逐步看到机器人软件怎样运行。</p>
+  <div class="cards">
+    <button class="card" data-open="direct"><span class="symbol" aria-hidden="true">↗</span><span><strong>基础通信实验室</strong><span class="copy">发送一条消息，观察另一个节点如何接收。</span></span><span class="level">入门　→</span></button>
+    <button class="card arch" data-open="deployment"><span class="symbol" aria-hidden="true">▦</span><span><strong>系统架构实验室</strong><span class="copy">展开节点所在的进程，观察回调何时开始、由哪个线程执行。</span></span><span class="level">进阶　→</span></button>
+    <button class="card net" data-open="network"><span class="symbol" aria-hidden="true">◎</span><span><strong>分布式通信实验室</strong><span class="copy">追踪一条消息从电脑 A 到电脑 B，观察通信中断和恢复。</span></span><span class="level">综合　→</span></button>
+  </div>
+  <div class="home-footer"><label for="course-home">按课程进入</label><select id="course-home"></select></div>
+</section>
+<section id="lab" hidden>
+  <div class="work-head">
+    <div><h1 id="lab-title" tabindex="-1"></h1><p id="lab-description"></p></div>
+    <label>选择实验 <select id="scenario"></select></label>
+  </div>
+  <div class="workspace">
+    <div>
+      <section class="pane" aria-label="运行图">
+        <div class="toolbar">
+          <button class="primary" id="run"></button><button id="pause">暂停</button>
+          <button id="step">单步</button><button id="reset">重置</button>
+          <label>速度 <select id="speed"><option value=".1">0.1×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option></select></label>
+          <button id="clear-focus" hidden>取消追踪</button>
+          <button id="zoom-out" aria-label="缩小">−</button><button id="zoom-in" aria-label="放大">＋</button><button id="export">导出 PNG</button>
+          <output class="readout" id="clock">0 ms</output>
+        </div>
+        <div id="graph-scroll" tabindex="0" aria-label="架构图区，可滚动"><svg id="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 470" role="group" aria-label="交互架构图"></svg></div>
+        <canvas id="timeline" width="960" height="130" aria-label="工作线程时间轴" hidden></canvas>
+      </section>
+      <details open class="pane events" id="event-pane"><summary class="pane-title">运行记录</summary><div id="records"></div></details>
+    </div>
+    <aside id="side" class="pane"><div class="pane-title"><strong id="side-title">实验设置</strong></div><div id="controls" class="controls"></div><div id="detail" aria-live="polite"></div></aside>
+  </div>
+  <p id="notice" role="status"></p>
+</section>
+</main>
+<script>
+"use strict";
+
+const byId = id => document.getElementById(id);
+const diagram = byId("diagram");
+const palette = { topic:"#69e6ed", request:"#ffd28b", reply:"#80e1b1", action:"#c1a8ff", task:"#91baff", param:"#ffc386", failed:"#ff979f" };
+const node = (id, x, y, title, subtitle="", width=154, description="") => ({ id,x,y,title,subtitle,width,description });
+const box = (id, x, y, width, height, title, color="#24394e", description="") => ({id,x,y,width,height,title,color,description});
+const link = (id, from, to, label="", kind="topic", points=null) => ({ id,from,to,label,kind,points });
+const graph = (nodes, edges=[], boxes=[]) => ({nodes,edges,boxes});
+
+const groups = {
+  basic:["基础通信实验室", ["direct","fanout","multi","service","action","types"]],
+  system:["系统架构实验室", ["deployment","scheduler","lifecycle","bringup","build","model","drive","sensor"]],
+  distributed:["分布式通信实验室", ["network","stack"]]
+};
+const scenes = {
+  direct:["一对一发布订阅","选一条文本，按下发送，观察节点 B 何时收到。","发送消息"],
+  fanout:["一对多发布订阅","追踪一次发布怎样到达两个订阅者。","发送消息"],
+  multi:["多个发布者","两个发布者使用同一话题，接收记录保留各自的样本。","同时发送"],
+  service:["Service 请求与响应","发送一次电量查询，观察请求和响应。","查询电量"],
+  action:["Action 巡检","发出巡检目标，观察中间反馈和最终结果。","开始巡检"],
+  types:["Topic 消息类型","对照文本话题与具有电量字段的话题。","发送消息"],
+  deployment:["进程、容器与节点","点击边界看进程或容器，点击节点看它承担的功能。","发送扫描"],
+  scheduler:["执行器与回调组","重放同一输入，观察线程可用性与回调组约束。","运行调度"],
+  lifecycle:["生命周期","控制雷达驱动的状态，观察资源和业务数据。","发送扫描"],
+  bringup:["Launch、YAML 与联调","选择数据源、应用参数，逐步启动机器人。","启动系统"],
+  build:["Linux 环境与功能包","沿源代码、构建产物、终端环境和进程观察节点启动。","运行节点"],
+  model:["建模、仿真与 TF","在给定安装偏移下，将扫描点变换到底盘坐标系。","发送扫描"],
+  drive:["底盘控制与反馈","追踪速度指令、串口帧、轮速反馈、里程计和 TF。","前进一次"],
+  sensor:["传感器接入","对照采样时间、到达时间和处理结果。","采集一次"],
+  network:["双机分布式架构","在电脑 A 和电脑 B 之间验证状态、速度和传感器数据。","发送状态"],
+  stack:["双端通信栈","沿 rclcpp、rcl、RMW 和 DDS 观察传输，再进入 Python 接收与执行。","发送状态"]
+};
+const courses = [
+  ["Linux 操作系统","build","linux"],["工程基础与功能包","build","workspace"],
+  ["话题通信","direct"],["服务与动作","service"],["建模与仿真","model"],
+  ["底盘驱动","drive"],["传感器接入","sensor"],["系统联调","bringup"]
+];
+const strings = ["Hello ROS 2!", "Hello Robot!", "Hello World!"];
+let current = null;
+let options, runtime, view, selectedNode, selectedTrace, selectedEvent, zoom = 1;
+let paths = new Map();
+let nodeElements = new Map();
+
+class Simulation {
+  constructor(onEvent) {
+    this.time = 0;
+    this.playing = false;
+    this.queue = [];
+    this.serial = 0;
+    this.flights = [];
+    this.records = [];
+    this.glow = new Map();
+    this.onEvent = onEvent;
+  }
+  at(time, label, action, trace=null, target=null) {
+    this.queue.push({ time,label,action,trace,target,order:this.serial++ });
+    this.queue.sort((a,b)=>a.time-b.time || a.order-b.order);
+  }
+  after(delay, ...args) { this.at(this.time+delay,...args); }
+  next() {
+    if (!this.queue.length) return;
+    const event = this.queue.shift();
+    this.time = event.time;
+    if (event.label) this.log(event.label,event.trace,event.target);
+    event.action?.();
+    if (!this.queue.length) this.playing = false;
+    this.onEvent();
+  }
+  tick(elapsed) {
+    if (!this.playing) return;
+    const limit = this.time+elapsed;
+    while (this.queue.length && this.queue[0].time<=limit) this.next();
+    if (this.queue.length) this.time = limit;
+  }
+  log(label,trace=null,target=null) {
+    this.records.push({ label,trace,target,time:this.time });
+  }
+  send(edge, text, trace, duration=700, onArrive=null, canArrive=null) {
+    const route = view.edges.find(item=>item.id===edge);
+    if (!route) return;
+    const flight = { edge,text,trace,start:this.time,end:this.time+duration };
+    this.flights.push(flight);
+    this.after(duration, null,()=>{
+      const failure = canArrive?.();
+      if (failure) {
+        this.log(failure,trace,route.to);
+        return;
+      }
+      this.glow.set(route.to,{ time:this.time,kind:route.kind });
+      this.log(`${route.label ? route.label+" · " : ""}${text} → ${titleOf(route.to)}`,trace,route.to);
+      onArrive?.();
+    },trace,route.to);
+  }
+}
+
+function titleOf(id) { return view?.nodes.find(item=>item.id===id)?.title || id; }
+function traceId() { return "#"+(++runtime.sequence); }
+function record(label, trace=null, target=null) { runtime.sim.log(label,trace,target); }
+function pulse(edge,text,id,delay=700,arrive=null,canArrive=null) { runtime.sim.send(edge,text,id,delay,arrive,canArrive); }
+function series(edges, id, time=420, arrive=null, index=0) {
+  if (index>=edges.length) { arrive?.(); return; }
+  const [edge,text,next] = edges[index];
+  pulse(edge,text,id,time,()=>{ next?.(); series(edges,id,time,arrive,index+1); });
+}
+function formatTime(time) { return Math.round(time*10)/10+" ms"; }
+
+function freshOptions() {
+  return {
+    message:strings[0], battery:65, fanSource:"text", type:"text", actionResult:"success",
+    deployment:"container", intra:false, schedule:"split", workers:3, work:500, interval:50,
+    sameLock:false, lifecycleFault:"none", advanced:false,
+    domainA:10, domainB:10, network:true, offered:"reliable", requested:"reliable",
+    topic:"/robot_status", colocate:false, flow:"state",
+    source:"simulation", radius:.05, timeout:500, remap:false, port:"/dev/ttyUSB0",
+    language:"cpp", built:false, sourced:false, course:"workspace", offset:.2, validTf:true,
+    heading:0, velocity:.5, badFrame:false, sensor:"laser", delay:0, offsetBias:.15
+  };
+}
+function resetRuntime() {
+  runtime = {
+    sim:new Simulation(refresh), sequence:0, last:new Map(), deliveries:[],
+    task:null, lifecycle:"Unconfigured", loaded:true, process:true, inProcess:null,
+    intervals:[], callbacks:[], scheduling:null, result:"",
+    system:"待启动", effective:{ radius:.05,timeout:500,port:"/dev/ttyUSB0" }, pose:0, samples:0
+  };
+  selectedNode = null;
+  selectedTrace = null;
+  selectedEvent = null;
+}
+
+function basicGraph() {
+  const voltage = current==="types" && options.type==="battery";
+  const fanBattery = current==="fanout" && options.fanSource==="battery";
+  const topic = voltage || fanBattery ? "/robot_status" : "/chatter";
+  if (current==="service" || current==="action") {
+    const isAction=current==="action";
+    return graph([
+      node("client",95,183,"客户端",isAction?"Action Client":"Service Client",180),
+      node("server",685,183,"机器人端",isAction?"巡检 Action Server":"状态查询 Service Server",180)
+    ],[
+      link("request","client","server",isAction?"发送目标 / 取消":"请求 · 查询状态",isAction?"action":"request",[[300,204],[660,204]]),
+      link("response","server","client",isAction?"反馈 / 结果":"响应 · 最新电量",isAction?"action":"reply",[[660,239],[300,239]])
+    ]);
+  }
+  if (current==="fanout") return graph([
+    node("a",106,182,fanBattery?"状态发布节点":"节点 A","发布者 Publisher",200),
+    node("b",650,92,fanBattery?"状态监控节点":"节点 B","订阅者 Subscriber",215),
+    node("c",650,272,fanBattery?"数据记录节点":"节点 C","订阅者 Subscriber",215)
+  ],[link("ab","a","b",topic,"topic",[[435,213],[435,123]]),link("ac","a","c",topic,"topic",[[435,213],[435,303]])]);
+  if (current==="multi") return graph([
+    node("a",102,95,"节点 A","发布者 Publisher",204),
+    node("c",102,265,"节点 C","发布者 Publisher",204),
+    node("b",651,180,"节点 B","订阅者 Subscriber",215)
+  ],[link("ab","a","b",topic,"topic",[[450,126],[450,211]]),link("cb","c","b",topic,"topic",[[450,296],[450,211]])]);
+  return graph([
+    node("a",98,182,"节点 A","发布者 Publisher",220),
+    node("b",642,182,"节点 B","订阅者 Subscriber",220)
+  ],[link("ab","a","b",topic)]);
+}
+
+function received(target,text,id,source) {
+  runtime.last.set(target,text);
+  runtime.deliveries.push({target,text,id,source});
+}
+function runBasic() {
+  const id=traceId();
+  if (current==="service") {
+    const text=`电量 ${options.battery}%`;
+    pulse("request","查询状态",id,600,()=> {
+      runtime.sim.after(350,"服务端读取最新状态",()=>pulse("response",text,id,600,()=>received("client",text,id,"server")),id,"server");
+    });
+  } else if (current==="action") {
+    runAction(id);
+  } else {
+    const battery=options.type==="battery" && current==="types" || options.fanSource==="battery" && current==="fanout";
+    const text=battery?`battery_percent: ${options.battery}%`:options.message;
+    pulse("ab",text,id,850,()=>received("b",text,id,"a"));
+    if (current==="fanout") pulse("ac",text,id,850,()=>received("c",text,id,"a"));
+    if (current==="multi") {
+      const second=traceId();
+      pulse("cb","Hello Robot!",second,950,()=>received("b","Hello Robot!",second,"c"));
+      record("节点 C 已发布",second,"c");
+    }
+    record("节点 A 已发布",id,"a");
+  }
+}
+function runAction(id) {
+  if (runtime.task?.running) { runtime.sequence--; return; }
+  const result=options.actionResult;
+  const task={id,running:true,cancel:false,progress:0,label:"目标发送中"};
+  runtime.task=task;
+  const finish=(label)=>{
+    task.label=label;
+    pulse("response",label,id,490,()=>{task.running=false;received("client",label,id,"server");});
+  };
+  const advance=()=>{
+    if (task.cancel) { finish("终态 · 已取消"); return; }
+    task.progress++;
+    task.label=`执行中 · ${task.progress}/5`;
+    if (result==="failed" && task.progress===3) { finish("终态 · 执行失败"); return; }
+    pulse("response",`反馈 ${task.progress}/5`,id,470,()=>{
+      if (task.progress===5) finish("终态 · 已成功");
+      else runtime.sim.after(420,null,advance,id,"server");
+    });
+  };
+  pulse("request","目标 · 巡检 5 个点",id,530,()=>{
+    if (result==="reject") { finish("目标被拒绝"); return; }
+    task.label="目标已接受";
+    pulse("response","接受目标",id,450,()=>runtime.sim.after(450,null,advance,id,"server"));
+  });
+}
+function cancelAction() {
+  const task=runtime.task;
+  if (!task?.running || !task.label.startsWith("执行中") || task.cancelPending) return;
+  task.cancelPending=true;
+  pulse("request","请求取消",task.id,320,()=>{
+    if (!task.running || !task.label.startsWith("执行中")) { record("任务已结束，取消未获准",task.id,"server"); return; }
+    task.cancel=true;
+    pulse("response","接受取消请求",task.id,280);
+  });
+}
+
+
+function deploymentGraph() {
+  const shared=options.deployment!=="independent";
+  const container=options.deployment==="container";
+  const nodes=[
+    node("laser",51,172,"雷达驱动",container?"可加载组件":"节点"),
+    node("filter",270,172,"前方距离处理",container?"可加载组件":"节点"),
+    node("odom",489,172,"里程计",container?"可加载组件":"节点"),
+    node("driver",746,172,"底盘驱动","独立进程",154)
+  ];
+  if (container && !runtime.loaded) nodes.splice(1,1);
+  if (container) nodes.push(node("manager",50,295,"组件管理器","加载 / 卸载",154));
+  const boxes=[
+    box("host",13,27,934,386,"Linux · 机器人主控","#263b50","点击进程查看 PID 和节点。"),
+    box("driverproc",730,113,188,147,"PID 1000","#3e6381","独立底盘进程。")
+  ];
+  if (shared) {
+    boxes.push(box("process",32,65,660,310,container?"PID 2001 · 组件容器进程":"PID 2002 · 普通多节点进程","#5389af","这个进程承载三个业务节点。"));
+    if (container) boxes.push(box("container",42,114,632,264,"Component Container","#287a67","组件管理器可加载或卸载前方距离处理组件。"));
+  } else {
+    ["雷达","处理","里程计"].forEach((name,i)=>boxes.push(box("proc"+i,38+219*i,115,185,148,`PID ${1001+i} · ${name}`,"#5389af","此进程运行一个节点。")));
+  }
+  const edges=runtime.loaded?[link("scan","laser","filter",options.intra && shared?"进程内":"/scan")]:[];
+  edges.push(link("wheel","driver","odom","轮速反馈","reply"));
+  return graph(nodes,edges,boxes);
+}
+function runDeployment() {
+  const id=traceId();
+  if (!runtime.process) { record("进程已退出。底盘独立进程仍在线。",id); return; }
+  if (options.deployment==="container" && !runtime.loaded) { record("雷达继续发布 /scan，处理组件此刻未加载。",id,"laser"); return; }
+  pulse("scan","扫描距离 1.00 m",id,630,()=>received("filter","前方 1.00 m",id,"laser"));
+}
+function toggleComponent() {
+  if (options.deployment!=="container" || !runtime.process) return;
+  runtime.loaded=!runtime.loaded;
+  rebuild();
+  record(runtime.loaded?"前方距离处理组件已加载":"前方距离处理组件已卸载",null,"filter");
+}
+function toggleProcess() {
+  runtime.process=!runtime.process;
+  rebuild();
+  record(runtime.process?"组件容器进程已重新启动":"组件容器进程退出，独立底盘节点仍在线");
+}
+
+const schedulePresets = [
+  ["single","单线程 · 同一互斥组"],["same","多线程 · 同一互斥组"],
+  ["split","多线程 · A 与 B 同组，C 独立"],["separate","多线程 · 独立互斥组"],
+  ["reentrant","多线程 · 可重入组"],["default","多线程 · 节点默认互斥组"],
+  ["repeat","多线程 · 同组的两次调用"]
+];
+function scheduleInput() {
+  const mode=options.schedule;
+  const repeat=mode==="reentrant" || mode==="repeat";
+  const workers=mode==="single"?1:Number(options.workers);
+  const callbacks=repeat?[
+    {name:"A₁",label:"状态更新 #1",ready:0,duration:120,group:"G1",color:"#69e6ed"},
+    {name:"A₂",label:"状态更新 #2",ready:Number(options.interval),duration:120,group:"G1",color:"#c1a8ff"}
+  ]:[
+    {name:"B",label:"报表",ready:0,duration:Number(options.work),group:"G1",color:"#c1a8ff"},
+    {name:"A",label:"状态更新",ready:50,duration:50,group:mode==="separate"?"G2":"G1",color:"#69e6ed"},
+    {name:"C",label:"查询",ready:100,duration:100,group:mode==="split"?"G2":mode==="separate"?"G3":"G1",color:"#80e1b1"}
+  ];
+  return {workers,callbacks,reentrant:mode==="reentrant"};
+}
+function schedulerGraph() {
+  const config=scheduleInput();
+  const repeat=config.callbacks.length===2;
+  const nodes=[
+    node("source",42,177,"状态样本","/robot_status",156),
+    node("executor",660,166,"Executor","选择就绪回调",238)
+  ];
+  const edges=[];
+  const boxes=[box("monitor",222,40,390,326,"监控节点","#41607a","回调组属于节点，执行器检查就绪事件和并发条件。")];
+  const groupIds=[...new Set(config.callbacks.map(job=>job.group))];
+  for (const [i,group] of groupIds.entries()) {
+    const jobs=config.callbacks.filter(job=>job.group===group);
+    const startY=60+i*101;
+    const width=jobs.length>2?106:jobs.length===2?160:220;
+    boxes.push(box(group,240,startY,355,91,config.reentrant?"可重入组":options.schedule==="default"?"默认互斥组":`互斥组 ${i+1}`,config.reentrant?"#319274":"#9a6939","同一个互斥组在任一时刻最多执行一个回调。"));
+    jobs.forEach((job,index)=>{
+      nodes.push(node(job.name,248+index*(width+9),startY+28,job.label,job.name,width));
+      edges.push(link("to"+job.name,job.name,"executor","","task"));
+    });
+  }
+  edges.unshift(link("input","source",repeat?"A₁":"A","数据就绪"));
+  const workerWidth=Math.min(143,Math.floor(875/config.workers)-11);
+  for (let i=0; i<config.workers; i++) {
+    const id="worker"+(i+1);
+    nodes.push(node(id,33+i*(workerWidth+11),389,`线程 ${i+1}`,"空闲",workerWidth,"工作线程实际执行回调。下方时间轴显示占用区间。"));
+    const x=33+i*(workerWidth+11)+workerWidth/2;
+    edges.push(link("dispatch"+(i+1),"executor",id,"","task",[[779,372],[x,372]]));
+  }
+  return graph(nodes,edges,boxes);
+}
+function runScheduler() {
+  const sim=runtime.sim;
+  if (runtime.scheduling && !runtime.scheduling.ended) return;
+  const config=scheduleInput();
+  const zero=sim.time;
+  const available=Array(config.workers).fill(true);
+  const occupied=new Set();
+  const ready=[];
+  runtime.intervals=[];
+  runtime.callbacks=config.callbacks.map(job=>({...job,status:"尚未就绪",start:null,end:null,worker:null}));
+  runtime.scheduling={zero,total:config.callbacks.length,finished:0,ended:false};
+  runtime.result="";
+  const simulation=runtime.scheduling;
+  const id=traceId();
+  let count=0, sharedInitial=0;
+  const startJobs=()=>{
+    while (available.includes(true)) {
+      const index=ready.findIndex(job=>config.reentrant || !occupied.has(job.group));
+      if (index===-1) break;
+      const [job]=ready.splice(index,1);
+      const worker=available.indexOf(true);
+      available[worker]=false;
+      occupied.add(job.group);
+      Object.assign(job,{start:sim.time-zero,worker:worker+1,status:"执行中"});
+      const serialized=options.sameLock && config.reentrant;
+      const endTime=serialized?Math.max(sim.time,sharedInitial)+job.duration:sim.time+job.duration;
+      if (serialized) {
+        job.lockWait=endTime-job.duration-sim.time;
+        sharedInitial=endTime;
+      }
+      const startValue=count;
+      const interval={ name:job.label, worker:worker+1, start:job.start, end:endTime-zero, color:job.color, lockWait:job.lockWait||0 };
+      runtime.intervals.push(interval);
+      job.end=endTime-zero;
+      sim.glow.set("worker"+(worker+1),{time:sim.time,kind:"task"});
+      sim.flights.push({edge:"dispatch"+(worker+1),trace:id,start:sim.time,end:Math.min(endTime,sim.time+85)});
+      if (job.lockWait) job.status="等待共享资源锁";
+      else record(`线程 ${worker+1} 开始 ${job.label}，等待 ${formatTime(job.start-job.ready)}`,id,job.name);
+      if (job.lockWait) sim.at(endTime-job.duration,`线程 ${worker+1} 获得共享资源锁`,()=>{job.status="执行中";},id,job.name);
+      sim.at(endTime,`线程 ${worker+1} 完成 ${job.label}`,()=>{
+        count=serialized?count+1:startValue+1;
+        job.status="已完成";
+        available[worker]=true;
+        occupied.delete(job.group);
+        simulation.finished++;
+        if (simulation.finished===simulation.total) {
+          simulation.ended=true;
+          if (config.callbacks.length===2) runtime.result=`教学共享计数结果 ${count} / 2`;
+        }
+        startJobs();
+      },id,job.name);
+    }
+    for (const job of ready) job.status=(!config.reentrant && occupied.has(job.group))?"等待同组回调":"等待空闲线程";
+  };
+  runtime.callbacks.forEach(job=>sim.at(zero+job.ready,`${job.label} 已就绪`,()=>{
+    ready.push(job);
+    sim.glow.set(job.name,{time:sim.time,kind:"topic"});
+    startJobs();
+  },id,job.name));
+}
+const lifecycleStates = [
+  ["Unconfigured","未配置"],["Inactive","已配置 · 未激活"],["Active","采集并发布"],["Finalized","已关闭"]
+];
+const transitions = [
+  ["configure","配置","Unconfigured","Inactive","Configuring"],
+  ["activate","激活","Inactive","Active","Activating"],
+  ["deactivate","停用","Active","Inactive","Deactivating"],
+  ["cleanup","清理","Inactive","Unconfigured","CleaningUp"],
+  ["shutdown","关闭",null,"Finalized","ShuttingDown"]
+];
+function lifecycleGraph() {
+  const nodes=lifecycleStates.map(([id,subtitle],i)=>node(id,53+i*232,100,id,subtitle,156));
+  nodes.push(node("laser",274,306,"雷达驱动","Lifecycle Publisher",200),node("sink",676,306,"扫描观察端","最近扫描样本",176));
+  if (options.advanced) nodes.push(node("transition",375,216,"转换回调","含 ErrorProcessing",210));
+  return graph(nodes,[
+    link("configure","Unconfigured","Inactive","配置","param"),
+    link("activate","Inactive","Active","激活","param"),
+    link("cleanup","Inactive","Unconfigured","","param",[[273,193],[218,193]]),
+    link("deactivate","Active","Inactive","","param",[[504,193],[450,193]]),
+    link("shutdown","Active","Finalized","关闭","param"),
+    link("scan","laser","sink","/scan"),
+    ...(options.advanced?[link("processing","transition","laser","资源变化","task")]:[])
+  ]);
+}
+function transitionEnabled(info) {
+  return !runtime.inTransition && runtime.lifecycle!=="Finalized" && (!info[2] || info[2]===runtime.lifecycle);
+}
+function lifecycleTransition(info) {
+  if (!transitionEnabled(info)) return;
+  const [id,label,from,target,transition]=info, trace=traceId();
+  runtime.inTransition=transition;
+  record(`on_${id} · ${transition}`,trace,"transition");
+  runtime.sim.after(500,null,()=>{
+    if (id==="activate" && options.lifecycleFault.startsWith("error")) {
+      runtime.inTransition="ErrorProcessing";
+      record("on_activate 返回 ERROR，进入 ErrorProcessing",trace,"transition");
+      runtime.sim.after(500,null,()=>{
+        const success=options.lifecycleFault==="error-ok";
+        runtime.lifecycle=success?"Unconfigured":"Finalized";
+        runtime.inTransition=null;
+        record(`on_error 返回 ${success?"SUCCESS":"FAILURE"} → ${runtime.lifecycle}`,trace,runtime.lifecycle);
+      },trace);
+      return;
+    }
+    const fail=id==="configure" && options.lifecycleFault==="bad-device";
+    runtime.lifecycle=fail?from:target;
+    runtime.inTransition=null;
+    record(`${label}返回 ${fail?"FAILURE":"SUCCESS"} → ${runtime.lifecycle}`,trace,runtime.lifecycle);
+    if (runtime.lifecycle==="Active") runScan();
+  },trace);
+}
+function runScan() {
+  const id=traceId();
+  if (runtime.lifecycle!=="Active" || runtime.inTransition) { record("需先配置并激活雷达，扫描才能发布。",id,"laser"); return; }
+  const sample=`扫描 #${++runtime.samples} · 前方 1.00 m`;
+  pulse("scan",sample,id,800,()=>received("sink",sample,id,"laser"),()=> runtime.lifecycle!=="Active"?"采集已停用，本次扫描停止":null);
+}
+
+
+function networkGraph() {
+  const nodes=[
+    node("keys",40,94,"键盘遥控节点","Twist",143),
+    node("client",205,94,"巡检客户端","Action / Service",143),
+    node("monitor",386,94,"状态监控",options.colocate?"位于电脑 B":options.topic,143),
+    node("record",553,94,"数据记录","/robot_status",143),
+    node("rviz",742,94,"RViz2","扫描数据 / 里程计",153),
+    node("driver",40,254,"底盘驱动","/cmd_vel",143),
+    node("task",205,254,"巡检与查询","Action / Service",143),
+    node("status",386,254,"状态发布","/robot_status",143),
+    node("laser",556,254,"雷达驱动","/scan",143),
+    node("odom",742,254,"里程计","/odom 与 TF",153),
+    node("mcu",40,382,"STM32 控制板","电机与编码器",143),
+    node("radar",556,382,"激光雷达","扫描样本",143),
+    node("filter",742,382,"前方距离处理","雷达样本处理",153)
+  ];
+  if (options.colocate) nodes.find(item=>item.id==="monitor").y=345;
+  const paths=[
+    link("keys","keys","driver","/cmd_vel"),
+    link("goal","client","task","目标 / 查询","action",[[259,180],[259,226]]),
+    link("result","task","client","反馈 / 响应","reply",[[303,225],[303,180]]),
+    link("mon","status","monitor",options.colocate?"同机 · /robot_status":"/robot_status"),
+    link("rec","status","record","/robot_status","topic",[[522,209],[624,209]]),
+    link("cache","status","task","","topic"),
+    link("cmd","driver","mcu","控制帧","request",[[87,330],[87,368]]),
+    link("feedback","mcu","driver","轮速反馈帧","reply",[[142,368],[142,330]]),
+    link("wheel","driver","odom","轮速","reply",[[175,329],[807,329]]),
+    link("odom","odom","rviz","/odom 与 TF"),
+    link("raw","radar","laser","扫描"),
+    link("scan","laser","rviz","/scan","topic",[[627,177],[726,177]]),
+    link("range","laser","filter","前方距离","topic",[[710,309],[716,413]])
+  ];
+  return graph(nodes,paths,[
+    box("pcA",19,45,918,124,`电脑 A · 开发电脑  |  ROS_DOMAIN_ID ${options.domainA}`,"#3b6c99","键盘控制、状态监控、数据记录、任务和 RViz2。"),
+    box("pcB",19,220,918,options.colocate?195:119,`电脑 B · 机器人主控  |  ROS_DOMAIN_ID ${options.domainB}`,"#367f6c","底盘、雷达、里程计、状态发布与任务服务端。")
+  ]);
+}
+function matchIssue(edge) {
+  if (edge==="mon" && options.topic!=="/robot_status") return "监控订阅话题与发布话题不一致";
+  if (["mon","rec"].includes(edge) && options.offered==="best" && options.requested==="reliable" && edge==="mon") return "监控端要求 Reliable，和 Best Effort 发布端不兼容";
+  if (!(edge==="mon" && options.colocate)) {
+    if (!options.network) return "网络已断开";
+    if (+options.domainA!==+options.domainB) return "域编号不一致，两端无法发现";
+  }
+  return "";
+}
+function across(edge,text,id,callback=null) {
+  const issue=matchIssue(edge);
+  if (issue) { record(`未传送 · ${issue}`,id,view.edges.find(item=>item.id===edge).to); return; }
+  pulse(edge,text,id,680,callback,()=>matchIssue(edge));
+}
+function runNetwork() {
+  const id=traceId();
+  if (options.flow==="motion") {
+    across("keys","linear.x = 0.5 m/s",id,()=>series([["cmd","串口目标速度"],["feedback","编码器反馈"],["wheel","轮速数据"]],id,475,()=>across("odom","里程计与 TF 更新",id)));
+  } else if (options.flow==="scan") {
+    pulse("raw","前方 1.00 m",id,490,()=>{
+      pulse("range","前方距离 1.00 m",id,480);
+      across("scan","LaserScan · 1.00 m",id,()=>received("rviz","扫描更新",id,"laser"));
+    });
+  } else if (options.flow==="task") {
+    across("goal","巡检目标",id,()=>{
+      across("result","接受目标",id);
+      runtime.sim.after(900,null,()=>across("result","反馈 1/2",id));
+      runtime.sim.after(1800,null,()=>across("result","终态 · 成功",id));
+    });
+  } else if (options.flow==="query") {
+    across("goal","Service 查询状态",id,()=>across("result",`响应 · 电量 ${options.battery}%`,id));
+  } else {
+    const text=`电量 ${options.battery}%`;
+    for (const [edge,target] of [["mon","monitor"],["rec","record"]]) {
+      across(edge,text,id,()=>received(target,text,id,"status"));
+    }
+    pulse("cache",text,id,460);
+  }
+}
+function linear(items, options={}) {
+  const {width=137, y=185, x=35, gap=11, row=6}=options;
+  const nodes=items.map(([id,title,description],i)=>node(id,x+(width+gap)*(i%row),y+144*Math.floor(i/row),title,description,width));
+  const links=items.slice(1).map(([id],i)=>link("p"+i,items[i][0],id,"",i===0?"topic":"task"));
+  return graph(nodes,links);
+}
+function stackGraph() {
+  const nodes=[
+    node("pub",35,102,"C++ 发布者","publish()",122),node("cpp",181,102,"rclcpp","C++ 客户端库",122),
+    node("rclA",327,102,"rcl","C 公共层",122),node("rmwA",473,102,"RMW","中间件接口",122),
+    node("ddsA",619,102,"DDS 实现","发送端",122),node("net",767,102,"RTPS","网络传输",133),
+    node("ddsB",767,302,"DDS 实现","接收端",133),node("rmwB",619,302,"RMW","中间件接口",122),
+    node("rclB",473,302,"rcl","C 公共层",122),node("py",327,302,"rclpy","Python 客户端库",122),
+    node("ready",181,302,"订阅数据就绪","Executor 检查",122),node("thread",35,302,"工作线程","执行订阅回调",122)
+  ];
+  return graph(nodes,nodes.slice(1).map((item,i)=>link("p"+i,nodes[i].id,item.id,"",i===10?"task":"topic")),[
+    box("sender",18,55,915,140,"发送端 · 典型 ROS 2 Jazzy DDS 链路","#3d6d95"),
+    box("receiver",18,252,915,139,"接收端 · 从网络数据到订阅回调","#337b66")
+  ]);
+}
+function runStack() {
+  const id=runtime.carryTrace || traceId();
+  runtime.carryTrace=null;
+  if (!options.network || +options.domainA!==+options.domainB || options.topic!=="/robot_status" || options.offered==="best" && options.requested==="reliable") {
+    record("跨机链路尚未匹配。返回全景核对域、网络、话题和 QoS。",id,"net");
+    return;
+  }
+  const sample=runtime.carrySample || `电量 ${options.battery}%`;
+  const routes=["rclcpp 调用","rcl 调用","调用 RMW","DDS 写入","序列化数据","订阅端收到样本","DDS 读取","传给 rcl","rclpy 可读取","回调就绪","工作线程开始回调"];
+  series(routes.map((label,i)=>["p"+i,label]),id,265,()=>runtime.sim.after(400,"回调完成",()=>received("thread",sample,id,"pub"),id,"thread"));
+}
+function buildGraph() {
+  return linear([
+    ["src","robot_ws/src",options.language==="cpp"?"C++ 源码与 CMake":"Python 源码与入口"],
+    ["build","colcon build",options.built?"构建成功":"待构建"],
+    ["install","install / log","安装产物与日志"],
+    ["shell","Bash 会话",options.sourced?"环境已加载":"环境未加载"],
+    ["proc","ROS 2 进程",runtime.result==="节点已启动"?"PID 3001":"等待 ros2 run"],
+    ["node","状态节点","定时日志"]
+  ],{width:139,gap:12,x:31});
+}
+function buildAction(step) {
+  const id=traceId();
+  if (step==="compile") {
+    options.built=true;
+    record("colcon build 完成，生成 install 和构建日志",id,"install");
+    rebuild();
+  } else if (step==="source") {
+    if (!options.built) { record("install/setup.bash 尚未生成",id,"shell"); return; }
+    options.sourced=true;
+    record("当前终端已加载 install/setup.bash",id,"shell");
+    rebuild();
+  } else if (step==="terminal") {
+    options.sourced=false;
+    record("新终端尚未加载当前工作空间",id,"shell");
+    rebuild();
+  } else {
+    if (!options.sourced) { record("找不到功能包。先构建并在当前终端加载环境。",id,"shell"); return; }
+    series([["p3","ros2 run"],["p4","创建状态节点"]],id,500,()=> {
+      runtime.result="节点已启动"; rebuild();
+      runtime.sim.after(1000,"定时器日志 · 电量 65%",null,id,"node");
+    });
+  }
+}
+
+function modelGraph() {
+  return graph([
+    node("xacro",35,110,"Xacro","传感器安装偏移"),
+    node("urdf",253,110,"URDF","Link 与 Joint"),
+    node("gazebo",471,110,"Gazebo","模型与传感器"),
+    node("bridge",723,110,"ros_gz_bridge","仿真扫描进入 ROS 2",180),
+    node("odom",35,310,"odom","里程计"),
+    node("base",253,310,"base_link","底盘坐标系"),
+    node("laser",471,310,"laser_link","雷达坐标系"),
+    node("rviz",723,310,"RViz2 示意","底盘坐标中的障碍点",180)
+  ],[
+    link("compile","xacro","urdf","生成","task"),link("model","urdf","gazebo","模型","task"),
+    link("bridge","gazebo","bridge","仿真扫描"),link("sample","bridge","rviz","/scan"),
+    link("dynamic","odom","base","动态 TF","task"),link("fixed","base","laser",`x = ${Number(options.offset).toFixed(2)} m`,"task"),
+    link("point","laser","rviz","坐标变换","task")
+  ]);
+}
+function runModel() {
+  const id=traceId();
+  series([["compile","展开 Xacro"],["model","加载 URDF"],["bridge","仿真扫描 1.00 m"],["sample","LaserScan"]],id,450,()=>{
+    if (!options.validTf) { record("无法变换 laser_link → base_link。扫描仍已收到。",id,"rviz"); return; }
+    const x=(1+Number(options.offset)).toFixed(2);
+    pulse("point",`障碍点 x = ${x} m`,id,550,()=>received("rviz",`底盘坐标 x = ${x} m`,id,"laser"));
+  });
+}
+function driveGraph() {
+  return graph([
+    node("key",40,90,"键盘遥控","Twist"),
+    node("base",282,90,"底盘驱动","逆运动学 · 编码"),
+    node("mcu",524,90,"STM32","PID 与目标轮速"),
+    node("motor",765,90,"电机 / 编码器","模拟设备"),
+    node("rviz",40,302,"RViz2 示意","模型更新"),
+    node("odom",282,302,"里程计","轮速积分"),
+    node("parse",524,302,"反馈解析","帧校验"),
+    node("feedback",765,302,"轮速反馈","编码器",154)
+  ],[
+    link("twist","key","base","/cmd_vel"),
+    link("frame","base","mcu","串口帧","request"),
+    link("pwm","mcu","motor","控制","request"),
+    link("encoder","motor","feedback","测量","reply"),
+    link("return","feedback","parse","反馈帧","reply"),
+    link("wheel","parse","odom","实际轮速","reply"),
+    link("pose","odom","rviz","/odom 与 TF")
+  ]);
+}
+function runDrive() {
+  const id=traceId();
+  const speed=Number(options.velocity), radius=Number(runtime.effective.radius);
+  const rpm=(speed/radius*60/(2*Math.PI)).toFixed(1);
+  series([["twist",`linear.x = ${speed} m/s`],["frame",`四轮目标 ${rpm} rpm`],["pwm","PID 模拟输出"],["encoder","编码器测得轮速"],["return",options.badFrame?"坏帧":"校验通过"]],id,460,()=>{
+    if (options.badFrame) { record("反馈帧校验失败，里程计保持原值",id,"parse"); return; }
+    const position=runtime.pose+speed*.1;
+    series([["wheel",`实际线速度 ${speed} m/s`],["pose",`x = ${position.toFixed(3)} m`]],id,450,()=>{
+      runtime.pose=position;
+      received("rviz",`位置 x = ${position.toFixed(3)} m`,id,"odom");
+    });
+  });
+}
+const sensors={ laser:["激光雷达","LaserScan · /scan","前方距离 1.00 m"], imu:["IMU","Imu · /imu/data","校正角速度"],camera:["摄像头","Image · /image_raw","接收一帧图像"] };
+function sensorGraph() {
+  const [sensor,type,value]=sensors[options.sensor];
+  return linear([["sensor",sensor,"采样"],["driver","ROS 2 驱动","时间戳与 frame_id"],["topic","标准消息",type],["process","数据处理",value],["view","数据可视化","采样时间与到达时间"]],{width:156,gap:22,x:43});
+}
+function runSensor() {
+  const id=traceId();
+  const stamp=runtime.sim.time;
+  const delay=Number(options.delay);
+  const bias=Number(options.offsetBias);
+  const summary=options.sensor==="imu"?`z 轴 ${bias.toFixed(2)} rad/s，校正后 0.00`:sensors[options.sensor][2];
+  series([["p0",`采样于 ${formatTime(stamp)}`],["p1",sensors[options.sensor][1]]],id,320,()=>{
+    pulse("p2",summary,id,320+delay,()=>{
+      if (delay>500) { record(`模拟附加延迟 ${delay} ms，本样本已过期`,id,"process"); return; }
+      pulse("p3",summary,id,360,()=>received("view",`${summary} · 采样 ${formatTime(stamp)} · 到达 ${formatTime(runtime.sim.time)}`,id,"sensor"));
+    });
+  });
+}
+function bringupGraph() {
+  return linear([
+    ["launch","Launch","robot_bringup"],["yaml","YAML","节点参数"],["process","进程 / 容器","启动节点"],
+    ["life","生命周期","驱动配置与激活"],["check","数据校验",options.source==="simulation"?"仿真":options.source==="replay"?"回放":"模拟设备"],
+    ["ready","系统",runtime.system]
+  ],{width:139,gap:12,x:31});
+}
+function applyParameters() {
+  const radius=Number(options.radius), timeout=Number(options.timeout);
+  const id=traceId();
+  if (!Number.isFinite(radius)||radius<=0||!Number.isInteger(timeout)||timeout<=0||!options.port.trim()) {
+    record("参数拒绝：轮径和超时须为正值，且设备名不能为空。",id,"yaml");
+    return false;
+  }
+  runtime.effective={radius,timeout,port:options.port};
+  record(`参数已加载 · 轮径 ${radius} m · 超时 ${timeout} ms`,id,"yaml");
+  return true;
+}
+function runBringup() {
+  if (!applyParameters()) { runtime.system="参数错误"; rebuild(); return; }
+  const id=traceId();
+  runtime.system="启动中";
+  rebuild();
+  series([["p0","读取 YAML"],["p1","启动容器与独立进程"],["p2","配置并激活驱动"],["p3","检查状态、扫描与 TF"]],id,480,()=>{
+    if (options.remap) { runtime.system="订阅未匹配"; record("状态订阅 /robot_state 与发布 /robot_status 不一致",id,"check"); rebuild(); return; }
+    pulse("p4","检查通过",id,480,()=>{runtime.system="已就绪"; rebuild();});
+  });
+}
+
+
+const graphFor = {
+  direct:basicGraph,fanout:basicGraph,multi:basicGraph,service:basicGraph,action:basicGraph,types:basicGraph,
+  deployment:deploymentGraph,scheduler:schedulerGraph,lifecycle:lifecycleGraph,
+  network:networkGraph,stack:stackGraph,model:modelGraph,drive:driveGraph,sensor:sensorGraph,
+  build:buildGraph,bringup:bringupGraph
+};
+const runFor = {
+  direct:runBasic,fanout:runBasic,multi:runBasic,service:runBasic,action:runBasic,types:runBasic,
+  deployment:runDeployment,scheduler:runScheduler,lifecycle:runScan,network:runNetwork,
+  stack:runStack,model:runModel,drive:runDrive,sensor:runSensor,build:()=>buildAction("run"),bringup:runBringup
+};
+
+function svg(tag, attrs={}, text="") {
+  const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for (const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
+  if (text) el.textContent=text;
+  return el;
+}
+function svgText(x,y,text,size=14,color="#eaf3f8",anchor="start",weight=400) {
+  return svg("text",{x,y,fill:color,"font-size":size,"font-weight":weight,"text-anchor":anchor},text);
+}
+function pick(el,id,title) {
+  Object.entries({tabindex:0,role:"button","aria-label":title}).forEach(([k,v])=>el.setAttribute(k,v));
+  const select=()=>{
+    selectedNode=selectedNode===id?null:id;
+    refresh();
+  };
+  el.addEventListener("click",select);
+  el.addEventListener("keydown",event=>{
+    if (event.key==="Enter" || event.key===" ") { event.preventDefault(); select(); }
+  });
+}
+function edgePath(edge) {
+  const a=view.nodes.find(n=>n.id===edge.from), b=view.nodes.find(n=>n.id===edge.to);
+  if (!a || !b) return "";
+  const ax=a.x+a.width/2, bx=b.x+b.width/2, ay=a.y+31, by=b.y+31;
+  let start,end,points=edge.points;
+  const sameHorizontal=Math.abs(ay-by)<100 || ["ab","ac","cb","scan","range","wheel"].includes(edge.id) && points;
+  if (sameHorizontal) {
+    const forward=bx>ax;
+    start=[forward?a.x+a.width:a.x,ay];
+    end=[forward?b.x:b.x+b.width,by];
+    if (!points && ay!==by) points=[[(start[0]+end[0])/2,ay],[(start[0]+end[0])/2,by]];
+  } else {
+    const down=by>ay;
+    start=[ax,down?a.y+62:a.y];
+    end=[bx,down?b.y:b.y+62];
+    const middle=(start[1]+end[1])/2;
+    if (!points && ax!==bx) points=[[ax,middle],[bx,middle]];
+  }
+  return "M "+[start,...points||[],end].map(p=>p.join(",")).join(" L ");
+}
+function rebuild() {
+  view=graphFor[current]();
+  diagram.replaceChildren();
+  diagram.append(svg("rect",{width:960,height:470,fill:"#0d1926"}));
+  const defs=svg("defs");
+  const grid=svg("pattern",{id:"grid",width:24,height:24,patternUnits:"userSpaceOnUse"});
+  grid.append(svg("path",{d:"M 24 0 H 0 V 24",fill:"none",stroke:"#1c2b3a","stroke-width":".65"}));
+  defs.append(grid);
+  for (const [kind,color] of Object.entries(palette)) {
+    const arrow=svg("marker",{id:"arr-"+kind,markerWidth:7,markerHeight:7,refX:6.3,refY:3.5,orient:"auto"});
+    arrow.append(svg("path",{d:"M0 0 L7 3.5 L0 7 L1.5 3.5 Z",fill:color}));
+    defs.append(arrow);
+  }
+  diagram.append(defs,svg("rect",{width:960,height:470,fill:"url(#grid)"}));
+  for (const frame of view.boxes) {
+    const g=svg("g");
+    g.append(svg("rect",{x:frame.x,y:frame.y,width:frame.width,height:frame.height,rx:12,fill:frame.color,"fill-opacity":".16",stroke:frame.color,"stroke-width":1.4}),
+      svgText(frame.x+12,frame.y+22,frame.title,14,"#cce2f2","start",600));
+    pick(g,frame.id,frame.title);
+    diagram.append(g);
+  }
+  paths.clear();
+  nodeElements.clear();
+  for (const edge of view.edges) {
+    const d=edgePath(edge);
+    if (!d) continue;
+    const color=palette[edge.kind] || palette.topic;
+    const group=svg("g");
+    const path=svg("path",{d,fill:"none",stroke:color,"stroke-opacity":".67","stroke-width":"1.9","marker-end":`url(#arr-${edge.kind})`});
+    if (edge.kind==="task") path.setAttribute("stroke-dasharray","5 5");
+    group.append(path);
+    diagram.append(group);
+    if (edge.label) {
+      const t=path.getPointAtLength(path.getTotalLength()*.52);
+      const w=Math.max(48,[...edge.label].reduce((n,c)=>n+(c.charCodeAt(0)>127?12:7),16));
+      group.append(svg("rect",{x:t.x-w/2,y:t.y-21,width:w,height:20,rx:5,fill:"#101f30",stroke:"#294259"}),
+        svgText(t.x,t.y-6,edge.label,12,color,"middle",600));
+    }
+    paths.set(edge.id,{path,group,color});
+  }
+  for (const item of view.nodes) {
+    const group=svg("g");
+    const rect=svg("rect",{x:item.x,y:item.y,width:item.width,height:62,rx:10,fill:"#182c3f",stroke:"#435e76","stroke-width":"1.4"});
+    const sub=svgText(item.x+item.width/2,item.y+46,item.subtitle,12,"#adc6db","middle");
+    group.append(rect,svgText(item.x+item.width/2,item.y+26,item.title,15,"#ecf7fc","middle",700),sub);
+    pick(group,item.id,item.title);
+    nodeElements.set(item.id,{ group,rect,sub,initial:item.subtitle });
+    diagram.append(group);
+  }
+  const animated=svg("g",{id:"particles","pointer-events":"none"});
+  diagram.append(animated,svgText(934,464,"教学模拟",12,"#a7bbcd","end"));
+  byId("timeline").hidden=current!=="scheduler";
+}
+function drawOverview() {
+  const time=runtime.sim.time;
+  const particles=byId("particles");
+  if (!particles) return;
+  particles.replaceChildren();
+  const activeEdges=new Set();
+  runtime.sim.flights=runtime.sim.flights.filter(item=>item.end>=time);
+  for (const flight of runtime.sim.flights) {
+    if (time<flight.start || selectedTrace && selectedTrace!==flight.trace) continue;
+    const route=paths.get(flight.edge);
+    if (!route) continue;
+    activeEdges.add(flight.edge);
+    const color=route.color;
+    const len=route.path.getTotalLength();
+    const progress=Math.min(1,(time-flight.start)/(flight.end-flight.start));
+    for (let i=5;i>=0;i--) {
+      const tail=len*progress-i*7;
+      if (tail<0) continue;
+      const p=route.path.getPointAtLength(tail);
+      particles.append(svg("circle",{cx:p.x,cy:p.y,r:5-i*.52,fill:i===0?"#efffff":color,opacity:1-i*.16}));
+    }
+  }
+  const traced=new Set(selectedTrace?runtime.sim.records.filter(event=>event.trace===selectedTrace).map(event=>event.target):[]);
+  for (const [id,route] of paths) {
+    const edge=view.edges.find(edge=>edge.id===id);
+    const focus=selectedTrace && traced.has(edge.to) && traced.has(edge.from);
+    route.group.setAttribute("opacity",selectedTrace&&!activeEdges.has(id)&&!focus?".25":"1");
+  }
+  const jobByName=new Map(runtime.callbacks.map(job=>[job.name,job]));
+  for (const [id,entry] of nodeElements) {
+    const flare=runtime.sim.glow.get(id);
+    const glows=flare && time-flare.time<470;
+    const lifecycleActive=current==="lifecycle" && id===runtime.lifecycle;
+    const offline=current==="deployment" && options.deployment==="container" && !runtime.process && id!=="driver";
+    const job=jobByName.get(id);
+    const worker=id.startsWith("worker")?Number(id.slice(6)):0;
+    const assigned=worker?runtime.callbacks.find(task=>task.worker===worker && (task.status==="执行中" || task.status==="等待共享资源锁")):null;
+    const waiting=job?.status.startsWith("等待");
+    const last=runtime.last.get(id);
+    const caption=offline?"已离线":job?job.status:assigned?`${assigned.label} · ${assigned.status}`:last||entry.initial;
+    const limit=current==="direct"?25:18;
+    const cut=[...caption];
+    const value=cut.length>limit?cut.slice(0,limit-1).join("")+"…":caption;
+    if (entry.sub.textContent!==value) entry.sub.textContent=value;
+    entry.group.toggleAttribute("data-picked",selectedNode===id);
+    entry.group.setAttribute("opacity",offline?".43":selectedTrace&&!traced.has(id)&&!glows&&!job?".45":"1");
+    const color=lifecycleActive?"#80e1b1":glows?palette[flare.kind]:waiting?"#ffd28b":job?.status==="执行中"||assigned?"#91baff":"#435e76";
+    entry.rect.setAttribute("stroke",color);
+    entry.rect.setAttribute("stroke-width",lifecycleActive||glows||waiting?"2.7":"1.4");
+  }
+  for (const item of diagram.querySelectorAll("g[role=button]")) {
+    if (![...nodeElements.values()].some(entry=>entry.group===item)) item.toggleAttribute("data-picked",item.getAttribute("aria-label")===view.boxes.find(box=>box.id===selectedNode)?.title);
+  }
+}
+function drawTimeline() {
+  if (current!=="scheduler") return;
+  const canvas=byId("timeline"), c=canvas.getContext("2d");
+  const count=scheduleInput().workers;
+  const h=46+count*27;
+  if (canvas.height!==h) canvas.height=h;
+  const origin=96, left=origin, right=928;
+  const t=runtime.scheduling?runtime.sim.time-runtime.scheduling.zero:0;
+  const horizon=Math.max(650,...runtime.intervals.map(i=>i.end),t);
+  const x=ms=>left+(right-left)*ms/horizon;
+  c.fillStyle="#101e2e"; c.fillRect(0,0,960,h);
+  c.font='13px "Microsoft YaHei"'; c.fillStyle="#d8e8f4"; c.fillText("工作线程时间轴",15,18);
+  for (let i=0;i<=5;i++) {
+    const value=i*horizon/5;
+    c.fillStyle="#9db7cb"; c.fillText(`${Math.round(value)} ms`,x(value)-12,34);
+    c.fillStyle="#2b4055"; c.fillRect(x(value),38,1,h-44);
+  }
+  for (let worker=1;worker<=count;worker++) {
+    const y=39+(worker-1)*27;
+    c.fillStyle="#adc6db"; c.fillText(`线程 ${worker}`,15,y+16);
+    c.fillStyle="#1a2b3d"; c.fillRect(left,y+4,right-left,19);
+    for (const bar of runtime.intervals.filter(bar=>bar.worker===worker)) {
+      const actual=Math.min(t,bar.end);
+      const start=x(bar.start), end=x(actual);
+      if (end<start) continue;
+      c.fillStyle=bar.color; c.fillRect(start,y+4,Math.max(3,end-start),19);
+      if (bar.lockWait) { c.fillStyle="#ffd28b"; c.fillRect(start,y+4,Math.min(end-start,x(bar.lockWait)-left),19); }
+      if (end-start>63) { c.fillStyle="#0b1c29"; c.fillText(bar.name,start+5,y+18,end-start-7); }
+    }
+  }
+  c.fillStyle="#ffffff"; c.fillRect(x(t),38,1,h-42);
+}
+
+function make(tag,text="",attrs={}) {
+  const el=document.createElement(tag);
+  el.textContent=text;
+  for (const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
+  return el;
+}
+const control = id=>document.querySelector(`[data-control="${id}"]`);
+function teachingPlot() {
+  const plot=svg("svg",{viewBox:"0 0 260 120",role:"img","aria-label":current==="model"?"雷达安装位置与障碍点":"机器人平面位置"});
+  plot.append(svg("path",{d:"M20 83 H238 M43 24 V105",stroke:"#49657c",fill:"none"}),svgText(235,102,"x",11,"#9eb8cd"));
+  const isModel=current==="model";
+  const position=isModel?43:43+Math.min(175,Math.max(-20,runtime.pose*85));
+  plot.append(svg("rect",{x:position-11,y:64,width:24,height:18,rx:4,fill:"#1d6c73",stroke:"#69e6ed"}),svgText(position,58,isModel?"底盘":"机器人",12,"#eaf3f8","middle"));
+  if (isModel) {
+    const laser=position+Number(options.offset)*82;
+    plot.append(svg("circle",{cx:laser,cy:73,r:4,fill:"#ffd28b"}));
+    if (runtime.last.has("rviz") && options.validTf) {
+      const point=laser+82;
+      plot.append(svg("path",{d:`M ${laser} 73 H ${point}`,stroke:"#69e6ed","stroke-dasharray":"3 3"}),
+        svg("circle",{cx:point,cy:73,r:5,fill:"#ff979f"}),svgText(point,58,"障碍点",12,"#ffb7be","middle"));
+    }
+  } else {
+    plot.append(svgText(130,109,`x = ${runtime.pose.toFixed(3)} m`,12,"#a9c7dc","middle"));
+  }
+  return plot;
+}
+function selectOptions(select, rows) {
+  select.replaceChildren(...rows.map(([value,label])=>make("option",label,{value})));
+}
+function settings() {
+  const panel=byId("controls");
+  panel.replaceChildren();
+  function select(key,label,rows,update=null) {
+    const wrapper=make("label",label), input=make("select","",{"data-control":key});
+    selectOptions(input,rows);
+    input.value=options[key];
+    input.onchange=()=>{options[key]=input.value; update?.(); rebuild(); refresh();};
+    wrapper.append(input); panel.append(wrapper);
+    return input;
+  }
+  function field(key,label,type,min,max,step=1) {
+    const wrapper=make("label",label), input=make("input","",{type,"data-control":key});
+    if (type==="number") Object.assign(input,{min,max,step});
+    input.value=options[key];
+    input.onchange=()=>{
+      if (type==="number" && (!input.checkValidity() || input.value==="")) {input.value=options[key];return;}
+      options[key]=type==="number"?Number(input.value):input.value;
+      rebuild(); refresh();
+    };
+    wrapper.append(input); panel.append(wrapper);
+  }
+  function buttons(items) {
+    const row=make("div","",{class:"row"});
+    for (const [key,label,action] of items) {
+      const button=make("button",label,{"data-control":key});
+      button.onclick=()=>{
+        action();
+        if (runtime.sim.queue.length) runtime.sim.playing=true;
+        refresh();
+      };
+      row.append(button);
+    }
+    panel.append(row);
+  }
+  const toggle=(key,label)=>select(key,label,[["true","开启"],["false","关闭"]],()=>{
+    options[key]=options[key]==="true"; settings();
+  }).value=String(options[key]);
+  const battery=()=>field("battery","电量 (%)","number",0,100);
+  if (current==="direct" || current==="multi" || current==="fanout" || current==="types") {
+    select("message","待发送文本",strings.map(value=>[value,value]));
+    if (current==="fanout") select("fanSource","示例",[["text","/chatter · 文本"],["battery","/robot_status · 电量"]]);
+    if (current==="types") select("type","通信端点",[["text","/chatter · std_msgs/msg/String"],["battery","/robot_status · RobotStatus"]]);
+    if (current==="fanout" || current==="types") battery();
+  }
+  if (current==="service") battery();
+  if (current==="action") {
+    select("actionResult","服务端行为",[["success","正常巡检"],["reject","拒绝目标"],["failed","执行中失败"]]);
+    buttons([["cancel","取消巡检",cancelAction]]);
+  }
+  if (current==="deployment") {
+    select("deployment","部署方式",[["independent","三个独立进程"],["normal","普通多节点进程"],["container","组件容器进程"]],()=>{
+      runtime.loaded=true; runtime.process=true; settings();
+    });
+    toggle("intra","进程内通信");
+    if (options.deployment==="container") buttons([["component","卸载组件",toggleComponent],["process","模拟容器退出",toggleProcess]]);
+  }
+  if (current==="scheduler") {
+    select("schedule","调度预设",schedulePresets);
+    field("workers","工作线程数 · 单线程预设固定为 1","number",1,8);
+    field("work","报表处理耗时 (ms)","number",10,2000);
+    field("interval","两条样本间隔 (ms)","number",1,1000);
+    toggle("sameLock","可重入实验 · 共享资源锁");
+  }
+  if (current==="lifecycle") {
+    buttons(transitions.map(info=>[info[0],info[1],()=>lifecycleTransition(info)]));
+    select("lifecycleFault","故障注入",[["none","无"],["bad-device","设备配置失败"],["error-ok","激活错误 · 清理成功"],["error-fail","激活错误 · 清理失败"]]);
+    toggle("advanced","显示转换过程");
+  }
+  if (current==="network" || current==="stack") {
+    if (current==="network") {
+      select("flow","演示链路",[["state","跨机状态发布"],["motion","速度指令与里程计"],["scan","扫描数据"],["task","巡检任务"],["query","状态查询"]]);
+      toggle("colocate","监控节点移至电脑 B");
+      buttons([["stack","展开双端通信栈",openStack]]);
+    } else buttons([["overview","返回双机架构",()=>openScene("network",options)]]);
+    field("domainA","电脑 A · ROS_DOMAIN_ID","number",0,232);
+    field("domainB","电脑 B · ROS_DOMAIN_ID","number",0,232);
+    toggle("network","局域网连接");
+    select("offered","状态发布端 QoS",[["reliable","Reliable"],["best","Best Effort"]]);
+    select("requested","监控订阅端 QoS",[["reliable","Reliable"],["best","Best Effort"]]);
+    select("topic","监控订阅话题",[["/robot_status","/robot_status"],["/robot_state","/robot_state"]]);
+    battery();
+  }
+  if (current==="build") {
+    select("language","节点实现",[["cpp","C++"],["python","Python"]],()=>{options.built=false; options.sourced=false;runtime.result="";});
+    buttons([["compile","构建",()=>buildAction("compile")],["source","加载环境",()=>buildAction("source")],["terminal","新终端",()=>buildAction("terminal")]]);
+  }
+  if (current==="model") { field("offset","雷达前移 (m)","number",-.5,.8,.01); toggle("validTf","安装变换可用"); }
+  if (current==="drive") { field("velocity","目标速度 (m/s)","number",-1,1,.05); toggle("badFrame","注入串口坏帧"); }
+  if (current==="sensor") {
+    select("sensor","传感器",Object.entries(sensors).map(([key,[label]])=>[key,label]));
+    field("delay","附加延迟 (ms)","number",0,2000,10);
+    field("offsetBias","IMU z 轴零偏 (rad/s)","number",-.5,.5,.01);
+  }
+  if (current==="bringup") {
+    select("source","数据源",[["simulation","仿真"],["replay","录制回放"],["hardware","模拟设备"]]);
+    field("radius","wheel_radius (m)","number",-1,2,.01);
+    field("timeout","timeout_ms","number",-1000,30000);
+    field("port","设备名","text");
+    toggle("remap","注入错误重映射");
+    buttons([["parameters","应用参数",applyParameters],["drive","打开底盘控制",()=>{
+      const effective={...runtime.effective};
+      openScene("drive",options);
+      runtime.effective=effective;
+      refresh();
+    }]]);
+  }
+}
+
+
+function detail() {
+  const panel=byId("detail");
+  panel.replaceChildren();
+  const put=(tag,text)=>panel.append(make(tag,text));
+  const item=view.nodes.find(n=>n.id===selectedNode) || view.boxes.find(n=>n.id===selectedNode);
+  if (item) {
+    put("h3",item.title);
+    if (item.description || item.subtitle) put("p",item.description||item.subtitle);
+    if (runtime.last.has(item.id)) put("pre",runtime.last.get(item.id));
+  }
+  if (selectedTrace) {
+    put("h3",`追踪 ${selectedTrace}`);
+    const related=runtime.sim.records.filter(event=>event.trace===selectedTrace);
+    put("pre",related.slice(-8).map(event=>`${formatTime(event.time)}  ${event.label}`).join("\n"));
+  }
+  if (current==="scheduler") {
+    const jobs=runtime.callbacks;
+    const now=runtime.sim.time-(runtime.scheduling?.zero||0);
+    put("h3",`可用工作线程 · ${scheduleInput().workers}`);
+    if (!jobs.length) put("p","试试三线程，令 A 与 B 同组、C 独立。单步推进到 A 就绪，观察空闲线程和组占用。");
+    for (const job of jobs) {
+      const wait=job.start===null?Math.max(0,now-job.ready):job.start-job.ready;
+      const blocker=jobs.find(other=>other!==job && other.group===job.group && other.status==="执行中");
+      const reason=job.status==="等待同组回调"&&blocker?` · 占用者 ${blocker.label}`:"";
+      put("p",`${job.name} ${job.label} · ${job.status}${job.status==="尚未就绪"?"":` · 等待 ${formatTime(wait)}`}${reason}`);
+    }
+    if (runtime.result) put("pre",runtime.result);
+  } else if (current==="lifecycle") {
+    put("h3",runtime.inTransition||runtime.lifecycle);
+    put("p",runtime.lifecycle==="Active"?"设备已打开，扫描发布器已激活。":runtime.lifecycle==="Inactive"?"设备已配置，采集暂停。":"设备资源未占用。");
+    put("p",`已产生扫描 ${runtime.samples} 条`);
+  } else if (current==="network") {
+    put("h3","连接检查");
+    put("p",`发现 · ${!options.network?"网络断开":+options.domainA===+options.domainB?"域编号一致":"域编号不一致"}`);
+    put("p",`监控 · ${matchIssue("mon")||(options.colocate?"同机已匹配":"跨机已匹配")}`);
+    put("p",`记录 · ${matchIssue("rec")||"跨机已匹配"}`);
+  } else if (current==="stack") {
+    put("h3","到达、开始和完成");
+    put("p","接收端有数据后，Executor 按线程和回调组条件选择执行。运行记录分别标出数据到达、线程开始与回调完成。");
+  } else if (current==="deployment") {
+    put("h3","进程与业务节点");
+    const count=options.deployment==="independent"?3:runtime.process?1:0;
+    put("p",`对照进程 ${count} 个。底盘驱动位于另外的独立进程。`);
+    if (options.deployment==="container") put("p",`组件进程 ${runtime.process?"在线":"已退出"} · 处理组件 ${runtime.loaded?"已加载":"未加载"}`);
+  } else if (current==="bringup" || current==="drive") {
+    const {radius,timeout,port}=runtime.effective;
+    put("h3",current==="bringup"?runtime.system:"当前生效参数");
+    put("pre",`wheel_radius: ${radius} m\ntimeout_ms: ${timeout} ms\nport: ${port}`);
+    if (current==="bringup") {
+      put("h3","待应用 YAML");
+      put("pre",`base_driver:\n  ros__parameters:\n    wheel_radius: ${options.radius}\n    timeout_ms: ${options.timeout}\n    port: ${JSON.stringify(options.port)}`);
+    }
+    if (current==="drive") panel.append(teachingPlot());
+  } else if (current==="model") {
+    put("h3","平面坐标示意");
+    panel.append(teachingPlot());
+    put("p",options.validTf?"雷达与底盘的安装变换可用。":"安装变换缺失。扫描样本仍可发送。");
+  } else if (current==="action") {
+    put("h3",runtime.task?.label||"等待巡检目标");
+    const progress=make("progress","",{max:5,value:runtime.task?.progress||0,"aria-label":"巡检进度"});
+    panel.append(progress);
+  } else if (current==="build") {
+    put("h3","终端和工作空间");
+    put("pre","colcon build\nsource install/setup.bash\nros2 run robot_status status_node");
+    put("p",options.sourced?"当前终端已加载环境。":"当前终端尚未加载环境。");
+  } else if (current==="types") {
+    put("h3",options.type==="text"?"std_msgs/msg/String":"robot_interfaces/msg/RobotStatus · 教学字段");
+    put("pre",options.type==="text"?`data: "${options.message}"`:`battery_percent: ${Number(options.battery).toFixed(1)}`);
+  }
+  if (runtime.deliveries.length) {
+    put("h3","接收记录");
+    for (const entry of runtime.deliveries.slice(-5).reverse()) {
+      put("p",`${entry.id}  ${titleOf(entry.source)} → ${titleOf(entry.target)} · ${entry.text}`);
+    }
+  } else if (groups.basic[1].includes(current) && current!=="action") {
+    put("h3","接收记录");
+    put("p","等待消息。");
+  } else if (runtime.result && current==="build") put("p",runtime.result);
+}
+let renderedEvents=-1;
+function eventList() {
+  const events=runtime.sim.records;
+  const container=byId("records");
+  if (events.length===renderedEvents) {
+    for (const button of container.querySelectorAll("button")) button.setAttribute("aria-pressed",String(+button.dataset.event===selectedEvent));
+    return;
+  }
+  renderedEvents=events.length;
+  if (!events.length) {container.replaceChildren(make("p","运行后显示消息、状态和耗时。",{class:"muted"})); return;}
+  const start=Math.max(0,events.length-60);
+  container.replaceChildren(...events.slice(start).map((event,index)=>{
+    const row=make("button","",{class:"event","data-event":start+index,"aria-pressed":String(start+index===selectedEvent)});
+    row.append(make("time",formatTime(event.time)),make("span",event.label));
+    row.onclick=()=>{
+      selectedEvent=start+index;
+      selectedTrace=event.trace;
+      selectedNode=event.target;
+      runtime.sim.playing=false;
+      refresh();
+    };
+    return row;
+  }));
+  container.scrollTop=container.scrollHeight;
+}
+function statusControls() {
+  const sim=runtime.sim, queued=sim.queue.length>0;
+  byId("clock").value=formatTime(sim.time);
+  byId("run").disabled=queued || (current==="action" && runtime.task?.running);
+  byId("pause").disabled=!queued;
+  byId("pause").textContent=queued&&!sim.playing?"继续":"暂停";
+  byId("step").disabled=!queued&&current==="action"&&Boolean(runtime.task?.running);
+  byId("clear-focus").hidden=!selectedTrace;
+  if (current==="action") control("cancel").disabled=!runtime.task?.running || runtime.task.cancelPending || !runtime.task.label.startsWith("执行中");
+  if (current==="lifecycle") {
+    for (const info of transitions) control(info[0]).disabled=!transitionEnabled(info);
+  }
+  if (current==="deployment" && control("component")) {
+    control("component").disabled=!runtime.process || queued;
+    control("component").textContent=runtime.loaded?"卸载组件":"加载组件";
+    control("process").disabled=queued;
+    control("process").textContent=runtime.process?"模拟容器退出":"恢复进程";
+  }
+  if (current==="scheduler") {
+    for (const key of ["schedule","workers","work","interval","sameLock"]) control(key).disabled=queued;
+  }
+}
+function refresh() {
+  if (!current) return;
+  drawOverview();
+  drawTimeline();
+  detail();
+  eventList();
+  statusControls();
+}
+function openScene(key,previous=null) {
+  current=key;
+  if (runtime) runtime.sim.playing=false;
+  options=previous?{...previous}:freshOptions();
+  resetRuntime();
+  zoom=1;
+  renderedEvents=-1;
+  byId("notice").textContent="";
+  byId("home").hidden=true;
+  byId("lab").hidden=false;
+  byId("home-link").hidden=false;
+  const group=Object.values(groups).find(scene=>scene[1].includes(key));
+  byId("lab-title").textContent=group[0];
+  byId("lab-description").textContent=scenes[key][1];
+  byId("run").textContent=scenes[key][2];
+  selectOptions(byId("scenario"),group[1].map(id=>[id,scenes[id][0]]));
+  byId("scenario").value=key;
+  byId("scenario").onchange=()=>openScene(byId("scenario").value);
+  settings();
+  scaleGraph();
+  rebuild();
+  refresh();
+  byId("lab-title").focus({preventScroll:true});
+}
+function openStack() {
+  const trace=selectedTrace;
+  const latest=runtime.deliveries.findLast(entry=>!trace || entry.id===trace);
+  openScene("stack",options);
+  runtime.carryTrace=latest?.id || null;
+  runtime.carrySample=latest?.text || null;
+  if (runtime.carryTrace) {
+    runtime.sequence=Number(runtime.carryTrace.slice(1));
+    record(`载入 ${runtime.carryTrace} · ${runtime.carrySample}`,runtime.carryTrace);
+  }
+}
+function begin() {
+  selectedTrace=null;
+  selectedEvent=null;
+  runFor[current]();
+}
+byId("run").onclick=()=>{
+  begin();
+  runtime.sim.playing=runtime.sim.queue.length>0;
+  refresh();
+};
+byId("pause").onclick=()=>{
+  runtime.sim.playing=!runtime.sim.playing;
+  statusControls();
+};
+byId("step").onclick=()=>{
+  runtime.sim.playing=false;
+  if (!runtime.sim.queue.length) begin();
+  runtime.sim.next();
+  refresh();
+};
+document.addEventListener("keydown",event=>{
+  if (current!=="drive" || event.key.toLowerCase()!=="w" || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.target.closest("input, select, textarea")) return;
+  if (!byId("run").disabled) byId("run").click();
+});
+byId("reset").onclick=()=>openScene(current);
+byId("clear-focus").onclick=()=>{selectedTrace=null;selectedEvent=null;selectedNode=null;refresh();};
+byId("home-link").onclick=()=>{
+  runtime.sim.playing=false;
+  current=null;
+  byId("lab").hidden=true;
+  byId("home-link").hidden=true;
+  byId("home").hidden=false;
+  byId("notice").textContent="";
+  document.querySelector(".card").focus({preventScroll:true});
+};
+for (const button of document.querySelectorAll("[data-open]")) button.onclick=()=>openScene(button.dataset.open);
+const course=byId("course-home");
+selectOptions(course,[["","选择 3-1 至 3-8"],...courses.map(([label],i)=>[String(i),`3-${i+1} · ${label}`])]);
+course.onchange=()=>{
+  if (course.value==="") return;
+  const [,key,kind]=courses[+course.value];
+  const settings=freshOptions();
+  if (kind) settings.course=kind;
+  openScene(key,settings);
+  course.value="";
+};
+byId("fullscreen").onclick=async()=>{
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await document.documentElement.requestFullscreen();
+  } catch {
+    byId("fullscreen").textContent="全屏不可用";
+  }
+};
+document.addEventListener("fullscreenchange",()=>byId("fullscreen").textContent=document.fullscreenElement?"退出全屏":"全屏");
+function scaleGraph() {
+  diagram.style.width=zoom*100+"%";
+  diagram.style.height=zoom*100+"%";
+}
+byId("zoom-in").onclick=()=>{zoom=Math.min(2.5,zoom+.25);scaleGraph();};
+byId("zoom-out").onclick=()=>{zoom=Math.max(1,zoom-.25);scaleGraph();};
+const scroller=byId("graph-scroll");
+let drag=null;
+scroller.addEventListener("pointerdown",e=>{
+  if (zoom===1 || e.target.closest("[role=button]")) return;
+  drag={x:e.clientX,y:e.clientY,left:scroller.scrollLeft,top:scroller.scrollTop};
+  scroller.setPointerCapture(e.pointerId);
+});
+scroller.addEventListener("pointermove",e=>{
+  if (!drag) return;
+  scroller.scrollLeft=drag.left+drag.x-e.clientX;
+  scroller.scrollTop=drag.top+drag.y-e.clientY;
+});
+for (const type of ["pointerup","lostpointercapture"]) scroller.addEventListener(type,()=>drag=null);
+byId("export").onclick=()=>{
+  const clone=diagram.cloneNode(true);
+  clone.setAttribute("width","960");
+  clone.setAttribute("height","470");
+  clone.removeAttribute("style");
+  for (const text of clone.querySelectorAll("text")) text.setAttribute("font-family","Microsoft YaHei, Segoe UI, sans-serif");
+  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],{type:"image/svg+xml;charset=utf-8"}));
+  const image=new Image();
+  image.onload=()=>{
+    URL.revokeObjectURL(url);
+    const canvas=document.createElement("canvas");
+    canvas.width=1920;canvas.height=940;
+    canvas.getContext("2d").drawImage(image,0,0,1920,940);
+    canvas.toBlob(blob=>{
+      if (!blob) {byId("notice").textContent="PNG 导出失败。";return;}
+      const png=URL.createObjectURL(blob);
+      const anchor=make("a","",{href:png,download:`ROS2-${current}-架构图.png`});
+      anchor.click();
+      window.setTimeout(()=>URL.revokeObjectURL(png),1000);
+    },"image/png");
+  };
+  image.onerror=()=>{URL.revokeObjectURL(url);byId("notice").textContent="浏览器无法转换当前架构图。";};
+  image.src=url;
+};
+let lastFrame=performance.now(), lastDetail=0;
+function animate(now) {
+  const elapsed=Math.min(50,now-lastFrame);
+  lastFrame=now;
+  if (current && runtime.sim.playing) {
+    const factor=current==="scheduler"?.32:1;
+    runtime.sim.tick(elapsed*Number(byId("speed").value)*factor);
+    drawOverview();
+    drawTimeline();
+    byId("clock").value=formatTime(runtime.sim.time);
+    if (now-lastDetail>180 || !runtime.sim.playing) {lastDetail=now;refresh();}
+  }
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
