@@ -26,7 +26,7 @@
 | P09 | Workspace、Package 与 Node | 在 robot_ws 中定位功能包、可执行程序和运行中的节点 |
 | P10 | ROS2 工作空间目录结构 | src、build、install、log |
 | P11 | package.xml 文件详解 | 包名、版本、构建类型、构建依赖和运行依赖分别由谁使用 |
-| P12 | Underlay 与 Overlay 工作空间叠加 | 先加载 Jazzy 再加载 robot_ws，用 ros2 pkg prefix 确认包的来源 |
+| P12 | CMakeLists.txt 文件详解 | 先加载 Jazzy 再加载 robot_ws，用 ros2 pkg prefix 确认包的来源 |
 | P13 | rosdep 功能包依赖管理 | 从 package.xml 解析依赖，使用 rosdep check 和 install，区分工作空间内外的包 |
 
 ## 第三章：ROS2 编译与构建机制
