@@ -1,8 +1,8 @@
 # M03-10 ROS2工程基础与功能包开发
 
-**M03 ROS2 机器人软件系统开发｜3-2 · 5 章 · 25 页 · 约 55 分钟**
+**M03 ROS2 机器人软件系统开发｜3-2 · 5 章 · 26 页 · 约 55 分钟**
 
-**贯穿任务：** 在 `~/robot_ws/src` 创建 Python 功能包 `robot_python_demo`，完成构建，并在新终端加载工作空间后验证包的安装位置。3-3 沿用这个包开发 Python 发布者与订阅者。
+**贯穿任务：** 在 `~/robot_ws/src` 创建 Python 功能包 `robot_python_demo` 和 C++ 功能包 `robot_cpp_demo`，对比两种包的目录与配置。在同一个工作空间构建两个包，并在新终端验证安装位置。3-3 沿用 Python 功能包开发发布者与订阅者。
 
 **统一开发环境：** Ubuntu 24.04 LTS、ROS 2 Jazzy Jalisco、Bash。
 
@@ -40,18 +40,34 @@
 | P18 | 局部编译与增量构建 | 比较 --packages-select、--packages-up-to 和 --symlink-install 的用途与限制 |
 | P19 | 编译错误与问题排查 | 从首个失败包和日志区分依赖缺失、链接错误与环境未加载 |
 
-## 第四章：Python 功能包创建与实践
+## 第四章：ROS2 功能包的创建与构建
 
 | 页码 | PPT 标题 | 核心知识点 |
 | --- | --- | --- |
-| P20 | 第四章：Python 功能包创建与实践 | 章节起始页，建议用时 16 分钟（含本章演示） |
+| P20 | 第四章：ROS2 功能包的创建与构建 | 章节起始页，建议用时 16 分钟（含本章演示） |
 | P21 | 创建 Python 功能包 | 在 `~/robot_ws/src` 用 `ros2 pkg create` 创建 `robot_python_demo`，查看生成的目录结构，说明 `--build-type ament_python` 和 `--dependencies rclpy` 的作用 |
-| P22 | Python 功能包配置文件 | 介绍 `setup.py` 的安装配置与 `setup.cfg` 的脚本安装位置，对照 C++ 功能包通过 `CMakeLists.txt` 配置构建和安装的方式 |
-| P23 | Python 功能包的构建 | 回到 `~/robot_ws`，使用 `colcon list` 确认功能包，执行 `colcon build --packages-select robot_python_demo`，查看 `Finished` 和 `Summary` |
-| P24 | 工作空间环境加载与功能包验证 | 在新终端依次用 `source` 加载 Jazzy 和 `~/robot_ws/install/setup.bash`，再用 `ros2 pkg prefix robot_python_demo` 验证功能包的安装位置 |
+| P22 | 创建 C++ 功能包 | 在 `~/robot_ws/src` 用 `ros2 pkg create` 创建 `robot_cpp_demo`，说明 `--build-type ament_cmake` 和 `--dependencies rclcpp` 的作用，查看 `src`、`include`、`package.xml` 和 `CMakeLists.txt` |
+| P23 | Python 与 C++ 功能包的区别 | 对照两个包的构建类型、客户端库、配置文件及源码结构，识别共用的构建和运行命令 |
+| P24 | 功能包的构建 | 回到 `~/robot_ws`，使用 `colcon list` 确认两个功能包，执行 `colcon build --packages-select robot_python_demo robot_cpp_demo`，查看构建结果 |
+| P25 | 工作空间加载与功能包验证 | 在新终端依次用 `source` 加载 Jazzy 和 `~/robot_ws/install/setup.bash`，分别执行 `ros2 pkg prefix robot_python_demo` 和 `ros2 pkg prefix robot_cpp_demo` 验证安装位置 |
+
+### P23 对比表
+
+| 对比项 | Python 功能包 | C++ 功能包 |
+| --- | --- | --- |
+| 编程语言 | Python | C++ |
+| 客户端库 | `rclpy` | `rclcpp` |
+| 构建类型 | `ament_python` | `ament_cmake` |
+| 功能包描述文件 | `package.xml` | `package.xml` |
+| 构建与安装配置 | `setup.py`、`setup.cfg` | `CMakeLists.txt` |
+| 源码文件 | `.py` | `.cpp`、`.hpp` |
+| 构建命令 | `colcon build` | `colcon build` |
+| 节点运行命令 | `ros2 run` | `ros2 run` |
+
+节点入口或可执行目标安装后，两种功能包都可以用 `ros2 run <包名> <可执行名>` 启动节点。
 
 ## 第五章　实验：创建 Python 功能包
 
 | 页码 | PPT 标题 | 核心知识点 |
 | --- | --- | --- |
-| P25 | 第五章　实验：创建 Python 功能包 | 整页只嵌入一个 4–5 分钟的终端录屏。从在 `~/robot_ws/src` 创建 `robot_python_demo` 开始，查看生成的文件，回到工作空间根目录构建，再在新终端加载工作空间并用 `ros2 pkg prefix robot_python_demo` 验证安装位置 |
+| P26 | 第五章　实验：创建 Python 功能包 | 整页只嵌入一个 4–5 分钟的终端录屏。从在 `~/robot_ws/src` 创建 `robot_python_demo` 开始，查看生成的文件，回到工作空间根目录构建，再在新终端加载工作空间并用 `ros2 pkg prefix robot_python_demo` 验证安装位置 |
