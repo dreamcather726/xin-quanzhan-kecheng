@@ -1,6 +1,6 @@
 # M03-10 ROS2工程基础与功能包开发
 
-**M03 ROS2 机器人软件系统开发｜3-2 · 5 章 · 30 页 · 约 55 分钟**
+**M03 ROS2 机器人软件系统开发｜3-2 · 5 章 · 25 页 · 约 55 分钟**
 
 **贯穿任务：** 在 `~/robot_ws/src` 创建 Python 功能包 `robot_python_demo`，完成构建，并在新终端加载工作空间后验证包的安装位置。3-3 沿用这个包开发 Python 发布者与订阅者。
 
@@ -40,23 +40,18 @@
 | P18 | 局部编译与增量构建 | 比较 --packages-select、--packages-up-to 和 --symlink-install 的用途与限制 |
 | P19 | 编译错误与问题排查 | 从首个失败包和日志区分依赖缺失、链接错误与环境未加载 |
 
-## 第四章　功能包的创建与构建
+## 第四章：Python 功能包创建与实践
 
 | 页码 | PPT 标题 | 核心知识点 |
 | --- | --- | --- |
-| P20 | 第四章　功能包的创建与构建 | 章节起始页，建议用时 16 分钟（含本章演示） |
-| P21 | 创建 Python 功能包 | 在 `~/robot_ws/src` 创建 `ament_python` 包 `robot_python_demo`，认识 Python 模块目录、`package.xml`、`setup.py` 和 `setup.cfg` |
-| P22 | 用类组织节点状态 | 用现有的 `RobotStatusNode` 示例说明节点类如何保存电量和速度，认识功能包中会放什么节点代码 |
-| P23 | 构建前确认 colcon 能找到功能包 | 从 P21 的目录回到 `~/robot_ws`，运行 `colcon list`，核对包名 `robot_python_demo` 与源码路径 `src/robot_python_demo` |
-| P24 | 构建 Python 功能包 | 在 `~/robot_ws` 执行 `colcon build --packages-select robot_python_demo`，说明 `--packages-select` 的作用 |
-| P25 | 查看构建结果 | 从终端中的 `Finished` 和 `Summary` 确认构建结果，定位 `install` 中的产物和 `log` 中的日志 |
-| P26 | 在新终端加载工作空间 | 依次执行 `source /opt/ros/jazzy/setup.bash` 和 `source ~/robot_ws/install/setup.bash` |
-| P27 | 验证功能包的安装位置 | 执行 `ros2 pkg prefix robot_python_demo`，确认包来自当前工作空间的 `install` 目录 |
-| P28 | 构建成功后，为什么还找不到包？ | 在新终端先只加载 Jazzy，再加载工作空间，对比两次 `ros2 pkg prefix robot_python_demo` 的结果 |
-| P29 | 本章小结 | 串联创建、发现、构建、加载和验证，引出完整录屏。预告 3-3 复用这个包实现话题收发，口头带过 Python 与 C++ 可通过同一话题通信 |
+| P20 | 第四章：Python 功能包创建与实践 | 章节起始页，建议用时 16 分钟（含本章演示） |
+| P21 | 创建 Python 功能包 | 在 `~/robot_ws/src` 用 `ros2 pkg create` 创建 `robot_python_demo`，查看生成的目录结构，说明 `--build-type ament_python` 和 `--dependencies rclpy` 的作用 |
+| P22 | Python 功能包配置文件 | 介绍 `setup.py` 的安装配置与 `setup.cfg` 的脚本安装位置，对照 C++ 功能包通过 `CMakeLists.txt` 配置构建和安装的方式 |
+| P23 | Python 功能包的构建 | 回到 `~/robot_ws`，使用 `colcon list` 确认功能包，执行 `colcon build --packages-select robot_python_demo`，查看 `Finished` 和 `Summary` |
+| P24 | 工作空间环境加载与功能包验证 | 在新终端依次用 `source` 加载 Jazzy 和 `~/robot_ws/install/setup.bash`，再用 `ros2 pkg prefix robot_python_demo` 验证功能包的安装位置 |
 
 ## 第五章　实验：创建 Python 功能包
 
 | 页码 | PPT 标题 | 核心知识点 |
 | --- | --- | --- |
-| P30 | 第五章　实验：创建 Python 功能包 | 整页只嵌入一个 4–5 分钟的终端录屏。从在 `~/robot_ws/src` 创建 `robot_python_demo` 开始，查看生成的文件，回到工作空间根目录构建，再在新终端加载工作空间并用 `ros2 pkg prefix robot_python_demo` 验证安装位置 |
+| P25 | 第五章　实验：创建 Python 功能包 | 整页只嵌入一个 4–5 分钟的终端录屏。从在 `~/robot_ws/src` 创建 `robot_python_demo` 开始，查看生成的文件，回到工作空间根目录构建，再在新终端加载工作空间并用 `ros2 pkg prefix robot_python_demo` 验证安装位置 |
