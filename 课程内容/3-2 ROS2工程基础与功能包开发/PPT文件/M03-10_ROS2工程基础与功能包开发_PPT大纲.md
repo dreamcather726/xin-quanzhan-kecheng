@@ -70,11 +70,23 @@
 
 | 页码 | PPT 标题 | 核心知识点 |
 | --- | --- | --- |
-| P26 | 第五章　实验：创建 Python 功能包 | 整页只嵌入一个 4–5 分钟的终端录屏。从在 `~/robot_ws/src` 创建 `robot_python_demo` 开始，查看生成的文件，回到工作空间根目录构建，再在新终端加载工作空间并用 `ros2 pkg prefix robot_python_demo` 验证安装位置 |
+| P26 | 第五章　实验：创建 Python 功能包 | 整页只嵌入一个 4–5 分钟的终端录屏。开场先展示 Python 包的构建结果与安装路径，再从 `~/robot_ws/src` 演示创建、构建和新终端验证 |
 
 ## 课中实验
 
 ### 在同一工作空间创建并验证两个功能包（约 15 分钟）
+
+**完成效果**　3-1 准备的 `~/robot_ws/src` 下有了 Python 和 C++ 两个功能包，构建摘要显示 `2 packages finished`。开场先展示生成的目录，再展示新终端能从 `install/` 找到两个包。3-3 可以直接打开这两个包编写节点。
+
+```text
+~/robot_ws/
+├── src/
+│   ├── robot_python_demo/
+│   └── robot_cpp_demo/
+├── build/
+├── install/
+└── log/
+```
 
 P21～P25 边讲边操作，P26 用录屏回顾 Python 包的步骤。教师提前确认 `ros2`、`colcon`、CMake 和 C++ 编译器可用。首次练习的学员从 3-1 留下的 `~/robot_ws/src` 开始。若同名包已存在，先核对它的 `package.xml` 和构建类型，再继续使用。
 
