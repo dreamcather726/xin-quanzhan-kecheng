@@ -80,9 +80,21 @@ export ROBOT_PORT=/dev/ttyUSB0
 
    ```bash
    grep '^PRETTY_NAME=' /etc/os-release
+   ```
+
+   ```bash
    ls -ld ~/robot_ws/src
+   ```
+
+   ```bash
    source /opt/ros/humble/setup.bash
+   ```
+
+   ```bash
    echo "$ROS_DISTRO"
+   ```
+
+   ```bash
    ros2 run demo_nodes_cpp talker
    ```
 
@@ -90,7 +102,13 @@ export ROBOT_PORT=/dev/ttyUSB0
 
    ```bash
    source /opt/ros/humble/setup.bash
+   ```
+
+   ```bash
    echo "$ROS_DISTRO"
+   ```
+
+   ```bash
    ros2 run demo_nodes_py listener
    ```
 

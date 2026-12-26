@@ -82,9 +82,21 @@ P21～P25 边讲边操作，P26 用录屏回顾 Python 包的步骤。教师提�
 
 ```bash
 source /opt/ros/humble/setup.bash
+```
+
+```bash
 echo "$ROS_DISTRO"
+```
+
+```bash
 cd ~/robot_ws/src
+```
+
+```bash
 ros2 pkg create --build-type ament_python robot_python_demo --dependencies rclpy
+```
+
+```bash
 ros2 pkg create --build-type ament_cmake robot_cpp_demo --dependencies rclcpp
 ```
 
@@ -94,8 +106,17 @@ ros2 pkg create --build-type ament_cmake robot_cpp_demo --dependencies rclcpp
 
 ```bash
 cd ~/robot_ws
+```
+
+```bash
 colcon list --base-paths src
+```
+
+```bash
 colcon build --packages-select robot_python_demo robot_cpp_demo
+```
+
+```bash
 ls -d build install log
 ```
 
@@ -105,8 +126,17 @@ ls -d build install log
 
 ```bash
 source /opt/ros/humble/setup.bash
+```
+
+```bash
 source ~/robot_ws/install/setup.bash
+```
+
+```bash
 ros2 pkg prefix robot_python_demo
+```
+
+```bash
 ros2 pkg prefix robot_cpp_demo
 ```
 
