@@ -17,7 +17,7 @@
 | P03 | 什么是话题通信 | 介绍 Topic 的定义、作用与基本特点，通过 talker、listener 和 `/chatter` 理解异步数据通信、发布订阅模式及节点之间的松耦合关系 |
 | P04 | 发布者与订阅者 | 区分 Node、Publisher、Subscription 和 Topic，讲解一发一收、一发多收、多发多收的通信拓扑，理解节点与通信端点之间的关系。以电量发布端、记录端和监控端为例，说明同一份数据如何供两个节点使用 |
 | P05 | ROS 2 底层通信架构与自动发现 | 使用统一架构图讲解 Node、rclpy/rclcpp、RCL、RMW、DDS 与网络通信之间的关系，理解跨语言通信、自动发现及去中心化通信机制，不深入展开 DDS 内部协议 |
-| P06 | Topic 与 Message 的关系 | 区分话题名称、消息类型、消息字段与具体消息实例，通过 `/chatter` 和 `/robot_status` 理解数据通道与数据格式之间的关系，介绍强类型通信、序列化与反序列化的基本概念 |
+| P06 | 话题名称与通信域 | 讲解绝对名称、相对名称、命名空间及 ROS_DOMAIN_ID 的基本概念，理解完整话题名称对通信匹配的影响，以及通信域对节点发现范围的影响；不展开复杂重映射与多机器人部署 |
 
 ## 第二章：ROS 2 节点开发基础
 
@@ -36,25 +36,25 @@
 | 页码 | PPT 标题 | 核心知识点 |
 | --- | --- | --- |
 | P14 | 第三章：发布订阅通信与消息接口开发 | 章节起始页，建议用时 25 分钟。把定时器产生的电量封装为标准消息，接入两个订阅端，再用自定义消息补充采样时间和发布序号。 |
-| P15 | std_msgs 标准消息类型 | 介绍 Bool、Int32、UInt32、Float32、Float64、String 等常用基础消息，理解 `.data` 字段、数据类型选择、有效范围及应用场景 |
-| P16 | Header 消息与时间戳 | 介绍 `std_msgs/Header` 的基本结构，重点讲解 `stamp` 的作用及采样时刻与接收时刻的区别，简单认识 `frame_id` 的坐标系标识作用，为自定义消息中的时间信息设计做好准备。对照同一条样本的采样时刻与接收时刻，说明消息在传输和处理过程中会产生延迟 |
-| P17 | 机器人常用标准消息接口 | 总览 `geometry_msgs/msg/Twist`、`sensor_msgs/msg/Imu`、`sensor_msgs/msg/LaserScan`、`sensor_msgs/msg/Image`、`nav_msgs/msg/Odometry` 等常用标准消息，建立消息类型与机器人应用场景之间的对应关系，具体字段解析留到后续课程 |
-| P18 | 消息类型选择与通信匹配 | 根据数据结构和业务语义选择消息类型，明确电量消息的数值、单位及有效范围，区分有效电量 0% 与未收到有效数据；理解话题名称、消息类型与兼容 QoS 是通信匹配的基本条件 |
-| P19 | Python 发布者开发 | 在前面持续完善的节点代码中声明 std_msgs 依赖，使用 `create_publisher()` 创建 Float32 发布者，理解消息类型、话题名称和 QoS 参数，在定时器回调中构造消息、设置字段并调用 `publish()` |
-| P20 | Python 订阅者开发 | 在同一功能包中创建 `status_recorder` 节点及运行入口，通过 `create_subscription()` 创建订阅者并绑定回调函数，理解消息接收、字段读取、数据有效性检查和最新状态缓存 |
-| P21 | C++ 订阅节点与低电量告警 | 创建 `status_monitor` 节点，对比 rclpy 与 rclcpp 的节点创建、订阅接口、回调函数及运行机制，回顾 `add_executable`、`ament_target_dependencies` 和 `install` 三项关键构建规则，仅对有效且低于 20% 的电量数据触发告警 |
-| P22 | Python 与 C++ 跨语言通信 | 展示 Python 发布节点、Python 记录节点及 C++ 监控节点之间的一发双收关系，串联消息发布、通信匹配、接收与回调处理的完整过程，理解统一消息接口对跨语言通信的作用，引出采样时间与发布序号的需求 |
-| P23 | 自定义消息格式与 RobotStatus 设计 | 介绍 `.msg` 文件的存放位置、命名规范、基础数据类型、字段名称及嵌套标准消息的基本语法，设计包含 `std_msgs/Header header`、`uint32 sequence` 和 `float32 battery_percent` 的 RobotStatus.msg，明确字段含义、单位与有效范围 |
-| P24 | 自定义接口包与编译配置 | 介绍独立接口包 `robot_interfaces` 的目录结构及接口与业务分离的设计思想，讲解 ament_cmake、package.xml、CMakeLists.txt、rosidl_default_generators、rosidl_default_runtime 和 `rosidl_generate_interfaces()` 的作用。结合目录树说明 .msg 定义字段、package.xml 声明依赖、CMakeLists.txt 配置接口生成规则 |
-| P25 | 消息接口的编译生成与验证 | 通过流程图讲解 `.msg → IDL → 多语言代码生成 → 编译安装` 的完整过程，理解接口包与业务包之间的依赖关系、构建顺序及环境加载，介绍 `ros2 interface list` 与 `ros2 interface show` 的验证方式 |
-| P26 | Python 与 C++ 使用自定义消息 | 对比 Python 消息导入、C++ 消息头文件引用、依赖声明及字段访问方式，将电量发布、状态记录和低电量监控三个节点统一切换为 RobotStatus 类型，使用采样时间与发布序号核对同一条消息 |
+| P15 | Topic 与 Message 的关系 | 区分话题名称、消息类型、消息字段与具体消息实例，通过 `/chatter` 和 `/robot_status` 理解数据通道与数据格式之间的关系，介绍强类型通信、序列化与反序列化的基本概念 |
+| P16 | std_msgs 标准消息类型 | 介绍 Bool、Int32、UInt32、Float32、Float64、String 等常用基础消息，理解 `.data` 字段、数据类型选择、有效范围及应用场景 |
+| P17 | Header 消息与时间戳 | 介绍 `std_msgs/Header` 的基本结构，重点讲解 `stamp` 的作用及采样时刻与接收时刻的区别，简单认识 `frame_id` 的坐标系标识作用，为自定义消息中的时间信息设计做好准备。对照同一条样本的采样时刻与接收时刻，说明消息在传输和处理过程中会产生延迟 |
+| P18 | 机器人常用标准消息接口 | 总览 `geometry_msgs/msg/Twist`、`sensor_msgs/msg/Imu`、`sensor_msgs/msg/LaserScan`、`sensor_msgs/msg/Image`、`nav_msgs/msg/Odometry` 等常用标准消息，建立消息类型与机器人应用场景之间的对应关系，具体字段解析留到后续课程 |
+| P19 | 消息类型选择与通信匹配 | 根据数据结构和业务语义选择消息类型，明确电量消息的数值、单位及有效范围，区分有效电量 0% 与未收到有效数据；理解话题名称、消息类型与兼容 QoS 是通信匹配的基本条件 |
+| P20 | Python 发布者开发 | 在前面持续完善的节点代码中声明 std_msgs 依赖，使用 `create_publisher()` 创建 Float32 发布者，理解消息类型、话题名称和 QoS 参数，在定时器回调中构造消息、设置字段并调用 `publish()` |
+| P21 | Python 订阅者开发 | 在同一功能包中创建 `status_recorder` 节点及运行入口，通过 `create_subscription()` 创建订阅者并绑定回调函数，理解消息接收、字段读取、数据有效性检查和最新状态缓存 |
+| P22 | C++ 订阅节点与低电量告警 | 创建 `status_monitor` 节点，对比 rclpy 与 rclcpp 的节点创建、订阅接口、回调函数及运行机制，回顾 `add_executable`、`ament_target_dependencies` 和 `install` 三项关键构建规则，仅对有效且低于 20% 的电量数据触发告警 |
+| P23 | Python 与 C++ 跨语言通信 | 展示 Python 发布节点、Python 记录节点及 C++ 监控节点之间的一发双收关系，串联消息发布、通信匹配、接收与回调处理的完整过程，理解统一消息接口对跨语言通信的作用，引出采样时间与发布序号的需求 |
+| P24 | 自定义消息格式与 RobotStatus 设计 | 介绍 `.msg` 文件的存放位置、命名规范、基础数据类型、字段名称及嵌套标准消息的基本语法，设计包含 `std_msgs/Header header`、`uint32 sequence` 和 `float32 battery_percent` 的 RobotStatus.msg，明确字段含义、单位与有效范围 |
+| P25 | 自定义接口包与编译配置 | 介绍独立接口包 `robot_interfaces` 的目录结构及接口与业务分离的设计思想，讲解 ament_cmake、package.xml、CMakeLists.txt、rosidl_default_generators、rosidl_default_runtime 和 `rosidl_generate_interfaces()` 的作用。结合目录树说明 .msg 定义字段、package.xml 声明依赖、CMakeLists.txt 配置接口生成规则 |
+| P26 | 消息接口的编译生成与验证 | 通过流程图讲解 `.msg → IDL → 多语言代码生成 → 编译安装` 的完整过程，理解接口包与业务包之间的依赖关系、构建顺序及环境加载，介绍 `ros2 interface list` 与 `ros2 interface show` 的验证方式 |
+| P27 | Python 与 C++ 使用自定义消息 | 对比 Python 消息导入、C++ 消息头文件引用、依赖声明及字段访问方式，将电量发布、状态记录和低电量监控三个节点统一切换为 RobotStatus 类型，使用采样时间与发布序号核对同一条消息 |
 
 ## 第四章：QoS 与通信调试
 
 | 页码 | PPT 标题 | 核心知识点 |
 | --- | --- | --- |
-| P27 | 第四章：QoS 与通信调试 | 章节起始页，建议用时 10 分钟。记录端持续收到电量，监控端却没有数据。沿节点发现、话题名称、消息类型和 QoS 逐项排查。 |
-| P28 | 话题名称与通信域 | 讲解绝对名称、相对名称、命名空间及 ROS_DOMAIN_ID 的基本概念，理解完整话题名称对通信匹配的影响，以及通信域对节点发现范围的影响；不展开复杂重映射与多机器人部署 |
+| P28 | 第四章：QoS 与通信调试 | 章节起始页，建议用时 10 分钟。记录端持续收到电量，监控端却没有数据。沿节点发现、话题名称、消息类型和 QoS 逐项排查。 |
 | P29 | QoS 服务质量策略 | 介绍 QoS 的定义与作用，重点讲解 Reliability、History、Depth、Durability 四种核心策略，理解 Reliable、Best Effort、Keep Last、Keep All、Volatile 和 Transient Local 对消息传输及历史数据保留的影响 |
 | P30 | QoS 兼容性与工程应用 | 理解 Requested/Offered 请求与提供模型，重点分析可靠性和持久性的兼容规则，通过匹配关系图对比能够通信与无法通信的情况，建立 QoS 配置与通信故障之间的关系 |
 | P31 | ROS 2 通信调试与故障排查 | 系统介绍 `ros2 node list/info`、`ros2 topic list/info/echo/pub/hz/type`、`ros2 interface show` 及 `rqt_graph` 等调试工具，建立从节点发现、话题名称、消息类型、QoS 兼容性到最新样本更新状态的故障排查流程。按排查顺序组织命令，用 ros2 topic info --verbose /robot_status 比较发布端与订阅端的 QoS |
@@ -179,8 +179,8 @@ Python 发布节点 status_publisher
 | --- | --- | --- | --- | --- |
 | 第一章 | ROS 2 节点与话题通信机制 | P01～P06 | 6 | 12 分钟 |
 | 第二章 | ROS 2 节点开发基础 | P07～P13 | 7 | 18 分钟 |
-| 第三章 | 发布订阅通信与消息接口开发 | P14～P26 | 13 | 25 分钟 |
-| 第四章 | QoS 与通信调试 | P27～P31 | 5 | 10 分钟 |
+| 第三章 | 发布订阅通信与消息接口开发 | P14～P27 | 14 | 25 分钟 |
+| 第四章 | QoS 与通信调试 | P28～P31 | 4 | 10 分钟 |
 | 第五章 | 机器人电量监控综合实验 | P32～P36 | 5 | 25 分钟 |
 | **合计** |  | **P01～P36** | **36** | **90 分钟** |
 
