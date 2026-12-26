@@ -6,6 +6,148 @@
 
 **课堂环境：** Ubuntu 22.04 LTS、ROS 2 Humble、Bash。教师提前准备 Ubuntu 环境和用于课堂演示的局域网 SSH 主机。
 
+## 实验前先认识命令
+
+实验一要准备 WheelBot 的工作空间，备份运行日志并找出错误。实验二要把机器人参数和 Humble 环境加载到 Bash。先看每条命令解决什么问题、参数怎么填、执行后怎么检查。理解后进入[课中实验](#课中实验)，按步骤执行相应命令。文件操作以实验中的 `~/robot_ws/linux_lab` 为例。
+
+### 确认位置和准备文件
+
+**`pwd` 查看当前目录**　输出当前目录的完整路径。进入 `linux_lab` 后，`ttt` 账号下会显示 `/home/ttt/robot_ws/linux_lab`。
+
+```bash
+pwd
+```
+
+**`ls` 查看目录内容**　进入 `linux_lab` 后，列出当前目录中的文件和子目录。日志实验结束后，用它检查 `robot.log`、`backup.log` 和 `error.log`。`-l` 可以显示权限、大小和修改时间，`-a` 可以显示隐藏项。
+
+```bash
+ls
+```
+
+**`cd` 切换目录**　`~` 指当前用户的家目录，`..` 指上一级目录。下例进入已创建的练习目录，切换后可以再用 `pwd` 确认位置。
+
+```bash
+cd ~/robot_ws/linux_lab
+```
+
+**`mkdir` 创建目录**　`-p` 会同时创建缺少的父目录，已有目录可以继续使用。下例准备下一课放置功能包的 `src`。
+
+```bash
+mkdir -p ~/robot_ws/src
+```
+
+**`touch` 创建空文件**　下例在当前练习目录创建 `robot.log`。文件已存在时，`touch` 更新它的时间戳。
+
+```bash
+touch robot.log
+```
+
+**`cp` 复制文件**　第一个参数是源文件，第二个参数是副本的名称。执行后，目录里应同时有 `robot.log` 和 `backup.log`。
+
+```bash
+cp robot.log backup.log
+```
+
+**`mv` 移动或重命名文件**　第一个参数是当前路径，第二个参数是目标路径。下例在同一目录改名。执行后，用 `ls` 检查 `robot_backup.log` 是否出现。
+
+```bash
+mv backup.log robot_backup.log
+```
+
+**`rm` 删除文件**　下例删除实验里专门创建的 `temp.txt`。执行前用 `ls` 确认文件名，执行后再次检查目录。
+
+```bash
+rm temp.txt
+```
+
+### 查看和筛选日志
+
+**`printf` 和 `>` 写入模拟日志**　`printf` 输出文本，`\n` 让每条日志单独占一行。`>` 把输出写入指定文件，有同名文件时会覆盖其原有内容。实时跟踪练习使用 `>>` 在文件末尾追加一行。
+
+```bash
+printf 'INFO Robot started\nINFO Sensor connected\nWARN Low battery\nERROR Motor timeout\nERROR Communication lost\n' > robot.log
+```
+
+**`cat` 读取整个文件**　下例打印 `robot.log` 的全部内容，初始日志应有五行。
+
+```bash
+cat robot.log
+```
+
+**`tail` 查看文件末尾**　`-n 2` 显示最后两行。本例的两行都以 `ERROR` 开头。实时跟踪练习用 `-f` 等待新日志，按 `Ctrl+C` 结束跟踪。
+
+```bash
+tail -n 2 robot.log
+```
+
+**`grep` 按内容筛选行**　第一个参数是匹配内容，第二个参数是文件。下例应筛出电机超时和通信中断两条日志。
+
+```bash
+grep "ERROR" robot.log
+```
+
+**`|` 把两条命令连起来**　下例先取最后三行，再让 `grep` 从这三行中保留 `ERROR` 行。
+
+```bash
+tail -n 3 robot.log | grep "ERROR"
+```
+
+**`grep` 配合 `>` 保存筛选结果**　把筛出的行写入 `error.log`，可以用 `cat` 打开文件核对两条错误。
+
+```bash
+grep "ERROR" robot.log > error.log
+```
+
+**`wc` 统计行数**　`-l` 统计每个文件的行数。下例应显示备份 5 行、错误 2 行，合计 7 行。
+
+```bash
+wc -l ~/robot_ws/linux_lab/backup.log ~/robot_ws/linux_lab/error.log
+```
+
+### 设置和验证终端环境
+
+**`nano` 编辑配置文件**　进入 `linux_lab` 后，打开或新建 `robot_env.sh`。填写脚本时用 `Ctrl+O` 保存、`Enter` 确认文件名、`Ctrl+X` 退回终端。
+
+```bash
+nano robot_env.sh
+```
+
+**`export` 设置并导出变量**　等号左边是变量名，右边是值。下例把机器人名称设为 `wheelbot`，当前终端启动的子进程可以读到它。
+
+```bash
+export ROBOT_NAME=wheelbot
+```
+
+**`echo` 查看变量当前的值**　`$ROBOT_NAME` 展开为变量的值，双引号保留值中的空格。设置或加载配置后，下例应输出 `wheelbot`。
+
+```bash
+echo "$ROBOT_NAME"
+```
+
+**`printenv` 查看已导出的环境变量**　下例显示 `PATH`。其中以冒号分隔的目录是 Bash 查找外部命令时使用的搜索路径。
+
+```bash
+printenv PATH
+```
+
+**`source` 在当前终端加载脚本**　下例将 WheelBot 配置应用到当前 Bash。独立打开的终端可以用同一条命令加载同一份配置。加载 Humble 时，脚本路径改用 `/opt/ros/humble/setup.bash`。
+
+```bash
+source ~/robot_ws/linux_lab/robot_env.sh
+```
+
+**`bash` 启动子进程执行脚本**　进入 `linux_lab` 并加载配置后，执行 `start.sh`。脚本应打印机器人名称、底盘类型和串口路径，用来验证环境变量能传给子进程。
+
+```bash
+bash start.sh
+```
+
+**`command -v` 核对命令位置**　加载 Humble 后，用下例检查 Bash 实际找到的 `ros2`。预期显示 `/opt/ros/humble/bin/ros2`。
+
+```bash
+command -v ros2
+```
+
 ## 第一章：Linux 操作系统基础
 
 | 页码 | PPT 标题 | 核心知识点 |
