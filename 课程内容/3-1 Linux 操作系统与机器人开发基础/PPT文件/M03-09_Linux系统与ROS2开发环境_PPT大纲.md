@@ -59,21 +59,19 @@
 
 **完成效果**　`~/robot_ws/src` 已准备好。`backup.log` 保留五条原始日志，`error.log` 只包含 `ERROR Motor timeout` 和 `ERROR Communication lost`。
 
-依照[实验一方案](../课中实验/课中实验方案/实验一_机器人开发目录与日志管理.md)准备 `~/robot_ws/src`。在临时练习目录下写入包含 INFO、WARN 和 ERROR 的日志，复制为 `backup.log`，用 `grep`、`tail` 和管道找出近期错误。用 `tree` 或 `ls` 检查目录，保存终端打印的 `lab_dir=…` 供下一个实验使用。
+1. 在终端 A 建立 `~/robot_ws/src`，用 `pwd` 和 `ls` 确认位置。
+2. 在同一工作空间创建临时练习目录，保存终端打印的 `lab_dir=…`。
+3. 写入五条日志并复制备份，用 `tail` 和 `grep` 定位错误，再保存到 `error.log`。
+4. 核对 `backup.log` 为 5 行、`error.log` 为 2 行，保留终端 A 继续实验二。逐条命令见[实验一方案](../课中实验/课中实验方案/实验一_机器人开发目录与日志管理.md)。
 
 ### 实验二：机器人运行环境配置（6 分钟）
 
 **完成效果**　新终端加载同一份 WheelBot 配置后，显示 `wheelbot`、`mecanum` 和 `/dev/ttyUSB0`。再加载 ROS 2 后，能确认 `ROS_DISTRO=humble`。
 
-依照[实验二方案](../课中实验/课中实验方案/实验二_机器人运行环境配置.md)在同一临时目录的 `config` 下创建 `robot_env.sh`，设置以下教学变量。
-
-~~~bash
-export ROBOT_NAME=wheelbot
-export ROBOT_MODEL=mecanum
-export ROBOT_PORT=/dev/ttyUSB0
-~~~
-
-在终端 A 执行 `source "$lab_dir/config/robot_env.sh"`。在独立终端 B 先查看变量，再使用同一份脚本重新加载，比较两个结果。最后在 B 中加载 `/opt/ros/humble/setup.bash`，检查 `ROS_DISTRO` 为 `humble`。串口名称是模拟配置值。
+1. 在终端 A 进入同一临时目录，编辑 `config/robot_env.sh`，填入机器人名称、底盘类型和模拟串口路径。
+2. 在终端 A 加载脚本，核对三个变量，再运行 `start.sh` 验证子进程能读到这些值。
+3. 在独立终端 B 先查看变量，再粘贴保存的 `lab_dir=…` 并加载同一份脚本，核对加载前后的差异。
+4. 在终端 B 加载 `/opt/ros/humble/setup.bash`，检查 `ROS_DISTRO` 为 `humble`。逐条命令见[实验二方案](../课中实验/课中实验方案/实验二_机器人运行环境配置.md)。
 
 ## 课后实验
 
@@ -98,11 +96,15 @@ export ROBOT_PORT=/dev/ttyUSB0
    echo "$ROS_DISTRO"
    ```
 
+   核对 Ubuntu 版本为 22.04、`src` 目录存在、`ROS_DISTRO` 输出 `humble`。确认后启动发布端，并保持终端 A 运行。
+
    ```bash
    ros2 run demo_nodes_cpp talker
    ```
 
-3. 打开独立终端 B，加载同一环境并运行订阅端。
+   终端 A 应连续出现 `Publishing`，其中 `Hello World` 后的序号递增。
+
+3. 打开同一 Ubuntu 环境中的独立终端 B，加载 Humble 并运行订阅端。
 
    ```bash
    source /opt/ros/humble/setup.bash
@@ -116,7 +118,9 @@ export ROBOT_PORT=/dev/ttyUSB0
    ros2 run demo_nodes_py listener
    ```
 
-4. 在两个终端中找出序号相同的一条 `Hello World` 消息，记录 `Publishing` 和 `I heard` 的对应输出。完成截图后，在两个终端各按 `Ctrl+C` 结束程序。
+   终端 B 应连续出现 `I heard`。如果只看到 A 在输出，先确认 A 仍在运行，再核对两个终端的 `ROS_DISTRO` 和 `ROS_DOMAIN_ID` 是否一致。
+
+4. 在两个终端里挑同一个序号，比如 `Hello World: 2`，截图记录 `Publishing` 和 `I heard` 的对应输出。完成后，在两个终端各按 `Ctrl+C` 结束程序。
 
 ## 实验验收
 

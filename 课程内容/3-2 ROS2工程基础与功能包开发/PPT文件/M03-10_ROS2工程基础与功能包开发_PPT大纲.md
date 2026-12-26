@@ -88,9 +88,9 @@
 └── log/
 ```
 
-P21～P25 边讲边操作，P26 用录屏回顾 Python 包的步骤。教师提前确认 `ros2`、`colcon`、CMake 和 C++ 编译器可用。首次练习的学员从 3-1 留下的 `~/robot_ws/src` 开始。若同名包已存在，先核对它的 `package.xml` 和构建类型，再继续使用。
+P21～P25 跟做，P26 回看 Python 包录屏。终端 A 用于创建和构建，终端 B 用于验证安装。每条命令执行后，按文中的检查结果确认能否继续。
 
-**第一步｜加载 Humble 并创建两个包**
+#### 1. 在终端 A 加载 Humble 并进入源码目录
 
 ```bash
 source /opt/ros/humble/setup.bash
@@ -100,21 +100,61 @@ source /opt/ros/humble/setup.bash
 echo "$ROS_DISTRO"
 ```
 
+确认上一条命令输出 `humble`，再检查四个命令的位置。
+
+```bash
+command -v ros2 colcon cmake g++
+```
+
+预期输出四条路径。如果缺少构建工具，先按 3-1 的 Humble 安装指南补齐开发工具，再继续。
+
 ```bash
 cd ~/robot_ws/src
 ```
+
+```bash
+pwd
+```
+
+```bash
+ls
+```
+
+`pwd` 应以 `/robot_ws/src` 结尾。根据 `ls` 的结果，逐个创建缺少的包。若看到同名目录，跳过对应的创建命令，直接检查包内文件。
+
+#### 2. 创建 Python 包并检查文件
 
 ```bash
 ros2 pkg create --build-type ament_python robot_python_demo --dependencies rclpy
 ```
 
 ```bash
+ls robot_python_demo/{package.xml,setup.py,setup.cfg}
+```
+
+```bash
+grep -nE 'rclpy|ament_python' robot_python_demo/package.xml
+```
+
+预期能列出三个文件，并在包描述中找到 `rclpy` 和 `ament_python`。Humble 首次建包可能显示默认许可证提示。只要包目录和所需文件已生成，就可以继续本节练习。
+
+#### 3. 创建 C++ 包并检查文件
+
+```bash
 ros2 pkg create --build-type ament_cmake robot_cpp_demo --dependencies rclcpp
 ```
 
-预期 `ROS_DISTRO` 为 `humble`。对照两个包的 `package.xml`，找到 `rclpy` 或 `rclcpp` 依赖，再分别查看 `setup.py`、`setup.cfg` 和 `CMakeLists.txt`。
+```bash
+ls robot_cpp_demo/{package.xml,CMakeLists.txt}
+```
 
-**第二步｜核对功能包并构建**
+```bash
+grep -nE 'rclcpp|ament_cmake' robot_cpp_demo/package.xml
+```
+
+预期能列出两个文件，并在包描述中找到 `rclcpp` 和 `ament_cmake`。对应课件 P23，将两个包的依赖和构建配置对照一次。
+
+#### 4. 回到工作空间根目录构建两个包
 
 ```bash
 cd ~/robot_ws
@@ -124,17 +164,23 @@ cd ~/robot_ws
 colcon list --base-paths src
 ```
 
+确认列表里同时出现 `robot_python_demo` 和 `robot_cpp_demo`，再启动构建。
+
 ```bash
 colcon build --packages-select robot_python_demo robot_cpp_demo
 ```
+
+等命令执行结束，确认摘要出现 `2 packages finished`，再查看生成的目录。
 
 ```bash
 ls -d build install log
 ```
 
-`colcon list` 应列出两个包，构建摘要应显示两者完成。`build`、`install` 和 `log` 由构建生成。
+预期显示 `build`、`install` 和 `log`。若构建失败，先查看输出中的第一个失败包及错误信息，成功后再进入安装验证。
 
-**第三步｜用新终端验证安装位置**
+#### 5. 在新终端 B 验证安装位置
+
+打开同一 Ubuntu 22.04 环境的新终端 B，依次加载 ROS 2 和工作空间环境。
 
 ```bash
 source /opt/ros/humble/setup.bash
@@ -152,15 +198,68 @@ ros2 pkg prefix robot_python_demo
 ros2 pkg prefix robot_cpp_demo
 ```
 
-默认安装布局下，两个结果分别以 `robot_ws/install/robot_python_demo` 和 `robot_ws/install/robot_cpp_demo` 结尾。若找不到包，按构建摘要、`ROS_DISTRO`、当前终端是否加载工作空间的顺序检查。
+默认安装布局下，预期结果如下。`/home/ttt` 是教师示例路径，学员的用户名以实际环境为准。
+
+```text
+/home/ttt/robot_ws/install/robot_python_demo
+/home/ttt/robot_ws/install/robot_cpp_demo
+```
+
+两个路径都指向本次工作空间后，截图记录成功结果。若找不到包，按构建摘要、`ROS_DISTRO`、终端 B 是否加载过工作空间的顺序检查。
 
 ## 课后实验
 
 ### 复现一次局部构建和新终端验证（约 20 分钟）
 
-1. 打开一个用于构建的新终端，加载 `/opt/ros/humble/setup.bash`，进入 `~/robot_ws`，执行 `colcon build --packages-select robot_python_demo`。从构建摘要确认本轮处理了 Python 包。
-2. 再开一个独立终端，加载 Humble 后先试一次 `ros2 pkg prefix robot_python_demo`，记录结果。若 `.bashrc` 已自动加载工作空间，注明这一点。显式执行 `source ~/robot_ws/install/setup.bash` 后，分别查询两个功能包的安装位置。
-3. 对比两个包的构建类型、客户端库和构建配置文件，说明 `src`、`build`、`install` 和 `log` 的用途。
+#### 1. 在终端 A 单独构建 Python 包
+
+接着使用课中已成功构建两个包的工作空间。另开一个 Bash 终端作为 A，按顺序执行。
+
+```bash
+source /opt/ros/humble/setup.bash
+```
+
+```bash
+cd ~/robot_ws
+```
+
+```bash
+colcon build --packages-select robot_python_demo
+```
+
+记下 `Starting >>> robot_python_demo` 和 `1 package finished`，这两条输出能确认本轮构建的包和数量。
+
+#### 2. 在终端 B 对照加载前后的查询结果
+
+打开独立终端 B，先加载 Humble，再查询 Python 包。
+
+```bash
+source /opt/ros/humble/setup.bash
+```
+
+```bash
+ros2 pkg prefix robot_python_demo
+```
+
+如果终端尚未加载工作空间，预期提示找不到包。如果已经能查到路径，记录该终端是否通过 `.bashrc` 自动加载过工作空间。随后显式加载工作空间，再查询两个包。
+
+```bash
+source ~/robot_ws/install/setup.bash
+```
+
+```bash
+ros2 pkg prefix robot_python_demo
+```
+
+```bash
+ros2 pkg prefix robot_cpp_demo
+```
+
+两个结果仍应指向课中看到的安装位置。课后操作只局部构建 Python 包，C++ 包使用课中已有的安装结果。
+
+#### 3. 整理提交记录
+
+提交局部构建摘要、工作空间加载前后的查询记录和一张配置对照表。对照表写明两包的构建类型、客户端库与配置文件，并说明 `src`、`build`、`install`、`log` 分别用来放什么。
 
 ## 实验验收
 
