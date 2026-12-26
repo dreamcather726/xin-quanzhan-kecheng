@@ -195,27 +195,3 @@ command -v ros2
 ```bash
 echo "$ROS_DISTRO"
 ```
-
-## 五、准备下一课的源码目录
-
-创建 3-2 要用的 `src`，再核对位置。
-
-```bash
-mkdir -p ~/robot_ws/src
-```
-
-```bash
-ls -ld ~/robot_ws/src
-```
-
-`ttt` 账号下会显示 `/home/ttt/robot_ws/src`。3-2 会在这里创建 Python 和 C++ 功能包。
-
-## 实验验收
-
-先把上面的命令示例放到一边，再独立完成下面的检查。
-
-1. 从任意目录进入 `~/robot_ws/linux_lab`，确认当前位置，复制并改名一份练习日志。
-2. 从 `practice.log` 找出 `ERROR` 并保存到文件，确认筛选结果只有 1 行。
-3. 在另一个终端加载 `practice_env.sh`，确认变量输出 `wheelbot`，并核对 `ROS_DISTRO` 为 `humble`。
-
-4. 确认 `~/robot_ws/src` 已建立。记录错误文件的行数和终端 B 的两个输出，完成本次课中实验。
