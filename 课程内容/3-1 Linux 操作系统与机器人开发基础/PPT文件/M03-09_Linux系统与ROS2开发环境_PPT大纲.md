@@ -52,30 +52,21 @@
 | 页码 | PPT 标题 | 核心知识点 |
 | --- | --- | --- |
 | P18 | 第五章：Linux 综合操作实验 | 章节起始页，建议用时 14 分钟（含本章演示） |
-| P19 | 实验一：机器人开发目录与日志管理 | 先展示 `~/robot_ws/src` 和两条筛选出的错误，再讲目录、日志备份和筛选操作 |
-| P20 | 实验二：机器人运行环境配置 | 先展示独立终端加载前后的变量和 `ROS_DISTRO=humble`，再演示脚本的编写与加载 |
+| P19 | 实验前检查 | 核对命令手册练习的目录、日志筛选和新终端变量结果 |
+| P20 | 课中实验：机器人运行环境配置 | 先展示独立终端加载前后的变量和 `ROS_DISTRO=humble`，再演示脚本的编写与加载 |
 
 ## 课中实验
 
-通过命令手册里的熟练检查后，在预装 Ubuntu 22.04 和 ROS 2 Humble 的环境中依次完成两项实验。日志和脚本集中放在 `~/robot_ws/linux_lab`，`src` 供下一课创建功能包。
+通过命令手册里的熟练检查后，直接在 Ubuntu 22.04 和 ROS 2 Humble 环境中配置 WheelBot 的运行参数。
 
-### 实验一：机器人开发目录与日志管理（7 分钟）
-
-**完成效果**　`~/robot_ws/src` 已准备好。`backup.log` 保留五条原始日志，`error.log` 只包含 `ERROR Motor timeout` 和 `ERROR Communication lost`。
-
-1. 在终端 A 建立 `~/robot_ws/src`，用 `pwd` 和 `ls` 确认位置。
-2. 在同一工作空间创建并进入 `linux_lab`，用 `pwd` 核对路径。
-3. 写入五条日志并复制备份，用 `tail` 和 `grep` 定位错误，再保存到 `error.log`。
-4. 核对 `backup.log` 为 5 行、`error.log` 为 2 行，保留终端 A 继续实验二。逐条命令见[实验一方案](../课中实验/课中实验方案/实验一_机器人开发目录与日志管理.md)。
-
-### 实验二：机器人运行环境配置（6 分钟）
+### 机器人运行环境配置（核心操作约 6 分钟）
 
 **完成效果**　新终端加载同一份 WheelBot 配置后，显示 `wheelbot`、`mecanum` 和 `/dev/ttyUSB0`。再加载 ROS 2 后，能确认 `ROS_DISTRO=humble`。
 
-1. 在终端 A 进入 `~/robot_ws/linux_lab`，编辑 `robot_env.sh`，填入机器人名称、底盘类型和模拟串口路径。
-2. 在终端 A 加载脚本，核对三个变量，再运行 `start.sh` 验证子进程能读到这些值。
+1. 在终端 A 准备 `~/robot_ws/src`，进入 `~/robot_ws/linux_lab`，编写 `robot_env.sh`。
+2. 在终端 A 加载脚本，核对三个变量，再创建并运行 `start.sh`，验证子进程能读到这些值。
 3. 在独立终端 B 先查看变量，再用完整路径 `~/robot_ws/linux_lab/robot_env.sh` 加载脚本，核对加载前后的差异。
-4. 在终端 B 加载 `/opt/ros/humble/setup.bash`，检查 `ROS_DISTRO` 为 `humble`。逐条命令见[实验二方案](../课中实验/课中实验方案/实验二_机器人运行环境配置.md)。
+4. 在终端 B 加载 `/opt/ros/humble/setup.bash`，检查 `ROS_DISTRO` 为 `humble`。逐条命令见[机器人运行环境配置方案](../课中实验/课中实验方案/实验二_机器人运行环境配置.md)。
 
 ## 课后实验
 
@@ -128,7 +119,11 @@
 
 ## 实验验收
 
-- 课中展示 `~/robot_ws/src`、日志备份和错误筛选结果。
+- 课中展示 `~/robot_ws/src` 和两个终端分别加载 WheelBot 配置后的输出。
 - 能加载机器人环境脚本并说明环境变量的作用范围。
 - 课后提交 Ubuntu 22.04、`ROS_DISTRO=humble` 和对应消息的双终端记录。
 - 3-2 从已经验证的 Humble 环境和 `~/robot_ws/src` 开始，创建 Python 与 C++ 功能包。
+
+## 选做
+
+[WheelBot 日志故障排查](../课中实验/课中实验方案/实验一_机器人开发目录与日志管理.md)可用于课后独立练习。
