@@ -28,7 +28,7 @@
 |2|机器人产品类型与应用场景|AGV、AMR、机械臂、移动操作机器人、四足机器人、人形机器人；不同机器人适合什么工作；工业、物流、巡检、家庭等应用场景|
 |3|一台机器人由哪些部分组成|机械结构、电机、减速器、驱动器、控制板、主控计算平台、相机、雷达、IMU、编码器、通信方式、操作系统、机器人软件框架、AI算法|
 
-（配图见本地原稿，飞书临时授权链接已省略。）
+![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NTA4ZjI5MzI1MDNlOWUwZDg0MGIyZjYwMzA0NTM0NDhfYTg4MzllZWNlNTg3MjQxN2M1MzcwNDA1NWU5YmIzNGVfSUQ6NzcxNTY5NjAzNDI1NjYzNjk0OF8xNzk3ODYwMDM1OjE3OTc5NDY0MzVfVjM)
 
 **第一阶段的最终成果：**
 
@@ -109,11 +109,11 @@
 
 ### **M07：Isaac Sim与机器人仿真（4节）**
 
-（配图见本地原稿，飞书临时授权链接已省略。）
+![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NzRmZjdjNmZlMGQ2YjUyZDBhNjQ3OWNkZjYyMGZkNDJfYzdiMmFkNTY1YTc2N2I0YzNmNzBiNTFjZjkyMTVlYmZfSUQ6NzcxNTY5NjAzMDk2ODc0NDg5N18xNzk3ODYwMDM1OjE3OTc5NDY0MzVfVjM)
 
-（配图见本地原稿，飞书临时授权链接已省略。）
+![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=MjA0ZTg2OTM4YmY1MDgyMjdmODNhYmY3MTZhMjhlYTFfYWJjM2EyNzgwOTZhMDZkZTViNGFkMjlmMjQwMWFmOGVfSUQ6NzcxNTY5NjAzMzAzMjA5NjcwNV8xNzk3ODYwMDM1OjE3OTc5NDY0MzVfVjM)
 
-（配图见本地原稿，飞书临时授权链接已省略。）
+![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=YTBhNjNhOGFhZTAwMjJkZGQxOTQ4NmNiN2RhNDJkZmRfNDJiOGUwMGM3ZTVmOGM1OWRiYzA1ZTNhMWYwMmNmZThfSUQ6NzcxNTY5NjAzMjIwMTg3MDMzOV8xNzk3ODYwMDM1OjE3OTc5NDY0MzVfVjM)
 
 |**课次**|**课程名称**|**核心知识点**|
 |---|---|---|
@@ -136,9 +136,9 @@
 
 ### **M09：模仿学习与Diffusion Policy（4节）**
 
-（配图见本地原稿，飞书临时授权链接已省略。）
+![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NGE3YmQ4N2U3N2M3YjQ2MGQxZDAwZDZkNDIxNWI3YWZfNTY3NGU2MjAxNTNmOGEyN2ZjYzE0NjAzNGE0YWM0MjlfSUQ6NzcxNTY5NjAzNDYwNDgyOTcyMF8xNzk3ODYwMDM1OjE3OTc5NDY0MzVfVjM)
 
-（配图见本地原稿，飞书临时授权链接已省略。）
+![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=MjIwOWVjYmE2YTU5MDU0N2E2NjM1Y2MwMDQ4OGJjYzhfZmY3MjVhMWQ5MzYwZDIzMjhkNGNiZjc3OTUyN2ViNDBfSUQ6NzcxNTY5NjAzNTQ4MTM3Mzk5MF8xNzk3ODYwMDM1OjE3OTc5NDY0MzVfVjM)
 
 |**课次**|**课程名称**|**核心知识点**|
 |---|---|---|
@@ -151,11 +151,11 @@
 
 ### **M10：VLA与世界模型（4节）**
 
-（配图见本地原稿，飞书临时授权链接已省略。）
+![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=MmRjOGFjMzAyYmYwMDNiZDdjYWZiYTNmYzExOTZmMmVfMGViYTNhNTlmZDk4NTFjZTM5OTNkN2IxY2EwZmJlNTFfSUQ6NzcxNTY5NjAzMzg2MjYwMTk4Nl8xNzk3ODYwMDM1OjE3OTc5NDY0MzVfVjM)
 
-（配图见本地原稿，飞书临时授权链接已省略。）
+![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=MzJmZWIyN2U4NjNiMjdmYjllOWZhYjIxYmU3NTYyYTdfZDcyN2U1ZjNiYzBkM2UwNzJmMzk3MWFkZWIxMmIwYzVfSUQ6NzcxNTY5NjAzMjE1NTc4MjEzN18xNzk3ODYwMDM1OjE3OTc5NDY0MzVfVjM)
 
-（配图见本地原稿，飞书临时授权链接已省略。）
+![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=MDMwMDRmNjJkN2I5ZjVhY2QyODE3Y2NkNjkzN2VjYmZfN2M1MjVkMGVmNTA3ZWVlNzY5NTg0NTNkNTkwZDQxZmZfSUQ6NzcxNTY5NjAzNjIwNjk3MTkzMF8xNzk3ODYwMDM1OjE3OTc5NDY0MzVfVjM)
 
 |**课次**|**课程名称**|**核心知识点**|
 |---|---|---|
@@ -199,14 +199,16 @@
 
 #### **机器人机械结构的基本组成**
 
-（配图见本地原稿，飞书临时授权链接已省略。）
+![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=M2MwM2E4ZDgyMzRlY2FkYTc1M2FkNGRhMjJlOThlZmNfNzI5ZDU2OTAzNTU2ZGUzM2M0YjkyNmRmOWY0NzE0ZjlfSUQ6NzcxNTY5NjAzNTE1NDI5OTkzNl8xNzk3ODYwMDM1OjE3OTc5NDY0MzVfVjM)
 
 **机械臂结构**
 
 关节、连杆、传动机构、轴承与执行器
 
-（配图见本地原稿，飞书临时授权链接已省略。）
+![Image](https://internal-api-drive-stream.feishu.cn/space/api/box/stream/download/authcode/?code=NGNlMmIzNDM1MmFiMGRlYzczZjE3ZTIzZTM1N2E2NTlfNzY2NmVmOTljZjhmOTU4MDQ2ODIzY2MxOTcwNmRiNDdfSUQ6NzcxNTY5NjAzMzIyNTI5NjkxOV8xNzk3ODYwMDM1OjE3OTc5NDY0MzVfVjM)
 
 **移动底盘结构**
 
 承载平台、电机安装、轮组及传感器安装
+
+
