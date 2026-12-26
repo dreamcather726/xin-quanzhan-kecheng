@@ -78,27 +78,21 @@
 | P34 | QoS 请求与提供 | 对照 Reliable 与 Best Effort 的兼容条件，说明 Keep Last 与深度如何影响样本保留，简述持久性对晚加入订阅端的影响 |
 | P35 | 订阅端收不到数据时怎样排查 | 按发现、话题名、类型、端点 QoS 和最新样本时间读诊断图，区分连接问题与发布端停止更新 |
 
-## 第八章：综合实验
+## 第八章：综合实验｜机器人电量监控与告警复现
 
 | 页码 | PPT 标题 | 核心知识点 |
 | --- | --- | --- |
-| P36 | 第八章 · 实验一：追踪 /chatter 消息 | 本章共 25 分钟，本页 3 分钟。打开基础通信实验室，A 发出 Hello ROS 2!，观察 B 接收。切换到一对多文本场景，追踪一次发布到 B 和 C |
-| P37 | 实验二：运行第一个定时节点 | 7 分钟。在 Python 骨架中补齐定时回调、注册入口、构建并加载环境。终端 A 运行节点，终端 B 用 ros2 node list 和 info 确认节点。观察周期日志 |
-| P38 | 实验三：跨语言电量监控 | 6 分钟。将定时输出改成 Float32 发布，接入 Python 记录端与 C++ 监控端。用 ros2 interface show、ros2 topic echo、hz 和 rqt_graph 核对类型、频率与连接，观察 21%、20%、19% 的告警结果 |
-| P39 | 实验四：为什么只有记录端收到 | 4 分钟。发布端和记录端设为 Best Effort，监控端请求 Reliable。用 ros2 topic info --verbose 对照端点，修正监控端并验证新数据到达 |
-| P40 | 实验五：录制和回放低电量事件 | 5 分钟。停止旧链路，加载预构建的 RobotStatus 示例。用 ros2 bag record 录制 /robot_status，停止录制并用 ros2 bag info 核对。停止实时发布端，执行 ros2 bag play，按序号复核告警 |
+| P36 | 第八章｜综合实验：机器人电量监控与告警复现 | 3 分钟。明确三个节点的分工，预测 21%、20%、19% 时的告警结果。 |
+| P37 | 步骤 1　让节点每秒更新电量 | 7 分钟。在 robot_python_demo 中补齐定时回调，注册 status_publisher 入口并构建。电量从 22% 开始，每秒降低一个百分点。检查节点名和前三条日志。 |
+| P38 | 步骤 2　让监控端和记录端接收同一份电量 | 6 分钟。将定时读数以 Float32 发布到 /robot_status。先启动 Python 记录端与 C++ 监控端，再重启发布端。核对频率、连接和三次采样的告警结果。 |
+| P39 | 步骤 3　修复监控端收不到电量的问题 | 4 分钟。发布端与记录端使用 Best Effort，监控端请求 Reliable。对照端点信息，将监控端改为 Best Effort 并重启，确认两个订阅端都能收到新样本。 |
+| P40 | 步骤 4　回放数据，复核低电量告警 | 5 分钟。停止旧端点，三个节点统一使用预构建的 RobotStatus 接口。先启动订阅端与录制器，再重启发布端。录到 19% 后停止录制和实时发布，回放并按序号、采样时间核对告警。 |
 
-## 课中实验
+## 实验准备与交付
 
-教师提前准备 Humble 环境、3-2 两个示例包的代码骨架、可切换 QoS 的监控与记录端、已构建的自定义接口及配套节点。为录制示例预留独立的输出目录。学员在第八章按 P36～P40 顺序完成五项实验。
+第八章共 25 分钟，P36 明确任务，P37～P40 连续完成四步操作。沿用 Ubuntu 22.04、ROS 2 Humble 和 `~/robot_ws`。准备 3-2 的两个包、节点代码骨架、可切换 QoS 的订阅端，以及预构建的 `robot_interfaces/msg/RobotStatus` 和配套节点。每个新终端先加载 `/opt/ros/humble/setup.bash`，构建后在运行终端加载 `~/robot_ws/install/setup.bash`。
 
-每个新终端先加载 `/opt/ros/humble/setup.bash`。从 `~/robot_ws` 构建 Python 包后，在运行终端加载 `~/robot_ws/install/setup.bash`，执行 `ros2 run robot_python_demo status_publisher`。第二个终端检查 `ros2 node info /status_publisher`。状态每秒更新一次，监控端在有效电量低于 20% 时告警。
-
-## 课后实验
-
-完善 `robot_interfaces/msg/RobotStatus.msg` 和两种语言的使用端。沿用 `/robot_status`，为每次采样写入时间戳和递增序号。录制电量跨过 20% 阈值的过程，停止实时发布端后回放，核对两个订阅端处理的样本。
-
-记录端将最新有效样本保存在内存中。向 3-4 交付接口包、缓存代码和录制数据。下一课在同一接口包中加入 `QueryStatus.srv`，新启动的查询节点先返回「暂无有效样本」，回放后再查询最新有效电量。
+记录端缓存最新有效样本。保留 `RobotStatus.msg`、缓存代码和录制数据，供 3-4 的查询服务区分“暂无有效样本”和有效电量 0%。
 
 进阶选做包括 C++ 发布端与 Python 订阅端互换、数组与嵌套消息、Deadline 与 Lifespan，以及用 `ros2 topic bw` 和 `rqt_plot` 分析带宽与曲线。
 
