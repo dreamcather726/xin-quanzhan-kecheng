@@ -2,9 +2,9 @@
 
 **M03 ROS2 机器人软件系统开发｜3-1 · 5 章 · 20 页 · 约 55 分钟**
 
-**贯穿任务：** 从第八课的设备通信转入 Linux 上位机开发。建立机器人项目目录，管理运行日志，检查网络并配置程序运行环境，为下一课开发 ROS2 功能包做好准备。
+**贯穿任务：** 从第八课的设备通信转入 WheelBot 上位机开发。准备 `~/robot_ws/src`，练习日志管理、网络检查和终端环境加载，为 3-2 创建功能包做好准备。
 
-**课堂环境：** Ubuntu 24.04 LTS、Bash。使用教师提前准备的 Ubuntu 环境和局域网 SSH 主机。
+**课堂环境：** Ubuntu 22.04 LTS、ROS 2 Humble、Bash。教师提前准备 Ubuntu 环境和用于课堂演示的局域网 SSH 主机。
 
 ## 第一章：Linux 操作系统基础
 
@@ -41,27 +41,27 @@
 | --- | --- | --- |
 | P15 | 第四章：Shell 与环境变量 | 章节起始页，建议用时 10 分钟（含本章演示） |
 | P16 | 环境变量与 PATH | 环境变量定义、HOME、PATH、command -v 查看可执行程序来源 |
-| P17 | export、source 与 Bash 配置 | 设置并导出环境变量，加载配置脚本，理解 .bashrc、临时配置和持久配置 |
+| P17 | export、source 与 Bash 配置 | 加载 WheelBot 配置和 `/opt/ros/humble/setup.bash`，核对环境变量作用范围 |
 
 ## 第五章：Linux 综合操作实验
 
 | 页码 | PPT 标题 | 核心知识点 |
 | --- | --- | --- |
 | P18 | 第五章：Linux 综合操作实验 | 章节起始页，建议用时 14 分钟（含本章演示） |
-| P19 | 实验一：机器人开发目录与日志管理 | 创建机器人项目目录、写入日志、备份、筛选错误信息，使用 tree 检查目录 |
-| P20 | 实验二：机器人运行环境配置 | 编写环境配置脚本、加载并验证环境变量，观察新终端中的作用范围 |
+| P19 | 实验一：机器人开发目录与日志管理 | 建立 `~/robot_ws/src`，在临时练习目录写入、备份和筛选 WheelBot 日志 |
+| P20 | 实验二：机器人运行环境配置 | 编写配置脚本，对比独立终端加载前后的变量，检查 `ROS_DISTRO` |
 
 ## 课中实验
 
-在预装 Ubuntu 环境中依次完成两项实验。
+在预装 Ubuntu 22.04 和 ROS 2 Humble 的环境中依次完成两项实验。实验材料放在 `~/robot_ws` 内临时创建的 `.linux-lab.XXXXXX` 子目录，后缀以实际生成值为准。`src` 供下一课创建功能包。
 
 ### 实验一：机器人开发目录与日志管理（7 分钟）
 
-建立 ~/robot_project 下的 config、logs 和 scripts 目录。使用 printf 写入包含 INFO、WARN 和 ERROR 的模拟机器人运行日志，复制为 backup.log，使用 grep 筛选 ERROR，使用 tail 配合管道查看最近的错误，通过 tree 检查目录。
+依照[实验一方案](../课中实验/课中实验方案/实验一_机器人开发目录与日志管理.md)准备 `~/robot_ws/src`。在临时练习目录下写入包含 INFO、WARN 和 ERROR 的日志，复制为 `backup.log`，用 `grep`、`tail` 和管道找出近期错误。用 `tree` 或 `ls` 检查目录，保存终端打印的 `lab_dir=…` 供下一个实验使用。
 
 ### 实验二：机器人运行环境配置（6 分钟）
 
-在项目的 config 目录创建 robot_env.sh，设置以下教学示例变量。
+依照[实验二方案](../课中实验/课中实验方案/实验二_机器人运行环境配置.md)在同一临时目录的 `config` 下创建 `robot_env.sh`，设置以下教学变量。
 
 ~~~bash
 export ROBOT_NAME=wheelbot
@@ -69,15 +69,36 @@ export ROBOT_MODEL=mecanum
 export ROBOT_PORT=/dev/ttyUSB0
 ~~~
 
-在 Bash 终端中执行 source ~/robot_project/config/robot_env.sh，使用 echo 检查三个变量，在独立的新终端中观察变量是否存在并重新加载脚本。理解 .bashrc 自动加载的作用。串口名称仅作为配置示例，实验无需连接真实硬件。
+在终端 A 执行 `source "$lab_dir/config/robot_env.sh"`。在独立终端 B 先查看变量，再使用同一份脚本重新加载，比较两个结果。最后在 B 中加载 `/opt/ros/humble/setup.bash`，检查 `ROS_DISTRO` 为 `humble`。串口名称是模拟配置值。
 
 ## 课后实验
 
-按电脑架构选择虚拟机与 Ubuntu 24.04 镜像，使用鱼香 ROS 一键安装 ROS 2 Jazzy 桌面版。在两个加载过环境的终端分别运行 demo_nodes_cpp 的 talker 和 demo_nodes_py 的 listener。
+### 双终端验证 ROS 2 Humble（约 20～30 分钟，安装另计）
+
+1. 在 Ubuntu 22.04 LTS 上准备 `ros-humble-desktop`。已安装的环境可以直接验证。[ROS 2 Humble 官方安装指南](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debs.html)
+2. 打开终端 A，检查系统、加载 Humble 并运行发布端。
+
+   ```bash
+   grep '^PRETTY_NAME=' /etc/os-release
+   ls -ld ~/robot_ws/src
+   source /opt/ros/humble/setup.bash
+   echo "$ROS_DISTRO"
+   ros2 run demo_nodes_cpp talker
+   ```
+
+3. 打开独立终端 B，加载同一环境并运行订阅端。
+
+   ```bash
+   source /opt/ros/humble/setup.bash
+   echo "$ROS_DISTRO"
+   ros2 run demo_nodes_py listener
+   ```
+
+4. 在两个终端中找出序号相同的一条 `Hello World` 消息，记录 `Publishing` 和 `I heard` 的对应输出。完成截图后，在两个终端各按 `Ctrl+C` 结束程序。
 
 ## 实验验收
 
-- 课中展示机器人项目目录、日志备份和错误筛选结果。
+- 课中展示 `~/robot_ws/src`、日志备份和错误筛选结果。
 - 能加载机器人环境脚本并说明环境变量的作用范围。
-- 课后提交系统版本、ROS_DISTRO 与双终端截图，指出收发两端对应的同一条消息。
-- 下一课从已安装的 Ubuntu 与 ROS 2 Jazzy 环境开始，学习 ROS2 的定义、系统架构和功能包开发。
+- 课后提交 Ubuntu 22.04、`ROS_DISTRO=humble` 和对应消息的双终端记录。
+- 3-2 从已经验证的 Humble 环境和 `~/robot_ws/src` 开始，创建 Python 与 C++ 功能包。
