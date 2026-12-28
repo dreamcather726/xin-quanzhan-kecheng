@@ -1,3 +1,4 @@
 *.mp4 filter=lfs diff=lfs merge=lfs -text
 *.zip filter=lfs diff=lfs merge=lfs -text
 课程内容/2-5[[:space:]]嵌入式通信与机器人底盘系统集成/PPT文件/M02-08_ESP32通信协议与底盘系统集成（改）.pptx filter=lfs diff=lfs merge=lfs -text
+课程内容/3-2[[:space:]]ROS2工程基础与功能包开发/PPT文件/M03-10_ROS2工程基础与功能包开发_标题空白页.pptx filter=lfs diff=lfs merge=lfs -text
