@@ -30,19 +30,15 @@ status_publisher ── /robot_status ──┬── status_recorder  缓存
 
 | 终端 | 用途 | 使用时机 |
 | --- | --- | --- |
-| A | 构建与检查 | 始终留在工作空间根目录，加载 Humble 即可 |
+| A | 构建与检查 | 始终留在工作空间根目录 |
 | B | 电量发布端 | 每次改完并构建后重新加载工作空间 |
 | C | Python 记录端 | 实验二、三 |
 | D | C++ 监控端 | 实验二、三 |
 | E | 查询话题、发送测试值、查看连接图 | 三个实验共用 |
 
-所有终端都在同一个 Ubuntu 下打开，保持相同的 ROS_DOMAIN_ID。多人共用网络时，可在每个终端加载环境前执行同一条 `export ROS_DOMAIN_ID=23`，不同小组选不同编号。运行中的节点会占用终端，按 **Ctrl+C** 停止当前命令。
+本手册默认远程终端已配置好 ROS 2 Humble。所有终端使用相同的 ROS_DOMAIN_ID。多人共用网络时，可在启动节点前，在每个终端执行同一条 `export ROS_DOMAIN_ID=23`，不同小组选不同编号。运行中的节点会占用终端，按 **Ctrl+C** 停止当前命令。
 
 ### 终端 A，进入 3-2 的工作空间
-
-```bash
-source /opt/ros/humble/setup.bash
-```
 
 ```bash
 cd ~/robot_ws
@@ -121,10 +117,6 @@ colcon build --packages-select robot_python_demo
 ### 1.3 新终端 B，启动发布节点
 
 ```bash
-source /opt/ros/humble/setup.bash
-```
-
-```bash
 source ~/robot_ws/install/setup.bash
 ```
 
@@ -141,10 +133,6 @@ battery=19%
 ```
 
 ### 1.4 新终端 E，确认节点在线
-
-```bash
-source /opt/ros/humble/setup.bash
-```
 
 ```bash
 source ~/robot_ws/install/setup.bash
