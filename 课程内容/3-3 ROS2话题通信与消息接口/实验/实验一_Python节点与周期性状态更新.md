@@ -2,7 +2,7 @@
 
 **先看结果**　节点名为 `/status_publisher`。启动时电量为 22%，一秒后打印 21%，随后依次打印 20%、19%。此时只检查日志。
 
-**对应课件 P35**　先准备工作空间和源码备份，再完成第一个定时节点。
+**对应课件 P35**　沿用 3-2 的 `~/robot_ws` 和两个示例包，在 `robot_python_demo` 中编写第一个定时节点。
 
 ## 三个实验的最终效果
 
@@ -35,63 +35,17 @@ status_publisher ── /robot_status ──┬── status_recorder  缓存
 
 所有终端都在同一个 Ubuntu 下打开，保持相同的 ROS_DOMAIN_ID。多人共用网络时，可在每个终端加载环境前执行同一条 `export ROS_DOMAIN_ID=23`，不同小组选不同编号。运行中的节点会占用终端，按 **Ctrl+C** 停止当前命令。
 
-### 0.1 检查环境和已有功能包
+### 终端 A，进入 3-2 的工作空间
 
 ```bash
 source /opt/ros/humble/setup.bash
 ```
 
 ```bash
-echo "$ROS_DISTRO"
-```
-
-```bash
-command -v ros2 colcon cmake g++
-```
-
-```bash
-mkdir -p ~/robot_ws/src
-```
-
-```bash
 cd ~/robot_ws
 ```
 
-```bash
-colcon list --base-paths src
-```
-
-应看到 `humble` 和四条工具路径。已有的包直接复用。下面两条命令只在对应目录不存在时创建包，已经完成 3-2 也可以执行。
-
-```bash
-test -d src/robot_python_demo || ros2 pkg create --destination-directory src --build-type ament_python robot_python_demo --dependencies rclpy
-```
-
-```bash
-test -d src/robot_cpp_demo || ros2 pkg create --destination-directory src --build-type ament_cmake robot_cpp_demo --dependencies rclcpp
-```
-
-```bash
-ls src/robot_python_demo/{setup.py,setup.cfg,package.xml}
-```
-
-```bash
-ls src/robot_cpp_demo/{CMakeLists.txt,package.xml}
-```
-
-若文件缺失，先检查是否进入了正确的工作空间。默认许可证提示不影响课堂建包。
-
-### 0.2 备份这次要用的源码
-
-把整个 src 源码目录保存到家目录下的独立压缩包。备份放在工作空间外，避免 colcon 发现同名包。确认命令成功后再继续。
-
-```bash
-tar -czf "$HOME/robot_ws_before_33_$(date +%Y%m%d_%H%M%S).tar.gz" -C src .
-```
-
-```bash
-ls -lt ~/robot_ws_before_33_*.tar.gz
-```
+实验一只用 `robot_python_demo`。如果还没有 `robot_cpp_demo`，请在实验二开始前按 [3-2 实验手册](../../3-2%20ROS2工程基础与功能包开发/实验/ROS2工作空间与功能包开发.md) 补齐 C++ 包。
 
 ## 操作步骤
 
