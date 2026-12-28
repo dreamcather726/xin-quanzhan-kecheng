@@ -19,15 +19,18 @@ status_publisher ── /robot_status ──┬── status_recorder  缓存
 | P36 · 实验二 | 用 Float32 发布并接入两个订阅端 | 约 1 Hz，异常值不会覆盖缓存 |
 | P37 · 实验三 | 生成 RobotStatus，切换三端 | 第 3 条样本为 19%，C++ 首次告警 |
 
-## 准备工作｜先打开终端 A
+## 准备工作｜用 VS Code 连接远程 Ubuntu
 
-使用 Ubuntu 22.04、ROS 2 Humble 和 Bash。命令按顺序执行，每个 Bash 框完整复制一次。遇到 `cat > ... <<'EOF'` 时，从第一行复制到最后单独一行的 `EOF`，按 Enter 回到提示符。不要把终端显示的 `>` 提示符也粘进去。代码已经包含在手册内，无需额外下载模板。
+1. 在 VS Code 按 Ctrl+Shift+P，执行 `Remote-SSH: Connect to Host...`，选择上课使用的 Ubuntu 22.04 主机。已经连接时，核对左下角的 `SSH: 主机名`。
+2. 选择“文件 → 打开文件夹”，打开远程账号家目录下已有的 `robot_ws`。例如账号为 ttt 时选择 `/home/ttt/robot_ws`。左侧应直接看到 `src`。
+3. 文件路径都从 `robot_ws` 开始。在左侧资源管理器展开对应目录，右键新建文件或打开已有文件。源码放在编辑器里，按 Ctrl+S 保存后再构建。
+4. 选择“终端 → 新建终端”打开远程 Bash，右键终端标签重命名为 A。后续按需点加号创建 B～E。所有 Bash 命令都在这个 SSH 窗口的远程终端执行。
 
 **操作范围**　后续会改写两个示例包中的同名节点文件、C++ 构建配置及接口包配置。仅在课程示例包中操作。如果已经写了自己的功能，先备份并对照合并。课堂 25 分钟按已备好代码骨架估算，首次从空包跟做需另留构建时间。
 
 | 终端 | 用途 | 使用时机 |
 | --- | --- | --- |
-| A | 写文件和构建 | 始终留在工作空间根目录，加载 Humble 即可 |
+| A | 构建与检查 | 始终留在工作空间根目录，加载 Humble 即可 |
 | B | 电量发布端 | 每次改完并构建后重新加载工作空间 |
 | C | Python 记录端 | 实验二、三 |
 | D | C++ 监控端 | 实验二、三 |
@@ -45,16 +48,17 @@ source /opt/ros/humble/setup.bash
 cd ~/robot_ws
 ```
 
-实验一只用 `robot_python_demo`。如果还没有 `robot_cpp_demo`，请在实验二开始前按 [3-2 实验手册](../../3-2%20ROS2工程基础与功能包开发/实验/ROS2工作空间与功能包开发.md) 补齐 C++ 包。
+沿用 3-2 已创建的 `src/robot_python_demo` 和 `src/robot_cpp_demo`。如果左侧找不到它们，先核对 SSH 主机、登录账号和打开的目录。
 
 ## 操作步骤
 
-### 1.1 终端 A，编写第一个节点
+### 1.1 VS Code，编写第一个节点
 
 外层 `robot_python_demo` 是 ROS 2 功能包，内层同名目录是 Python 模块。下面将完整示例写到内层目录。
 
-```bash
-cat > src/robot_python_demo/robot_python_demo/status_publisher.py <<'EOF'
+**新建或打开** `src/robot_python_demo/robot_python_demo/status_publisher.py`。以下是完整示例，编辑后按 Ctrl+S 保存。
+
+```python
 import rclpy
 from rclpy.node import Node
 
@@ -84,28 +88,29 @@ def main(args=None):
 
 if __name__ == '__main__':
     main()
-EOF
 ```
 
 `self.battery_percent` 让电量在两次回调之间保留下来。传入 `self.on_timer` 后，执行器在定时器就绪时调用它。下限设为零，避免模拟值变成负数。
 
 ### 1.2 终端 A，注册入口并构建
 
-下面按 3-2 默认生成的 setup.py 格式，在 console_scripts 列表中注册入口。它只替换本实验的同名入口。先查看修改结果，再构建。
+打开 `src/robot_python_demo/setup.py`，在 `setup(...)` 中找到 `entry_points`。只修改这一项，保留其余配置和已有的其他入口。保存后应包含以下内容。
 
-```bash
-sed -i "/'status_publisher = robot_python_demo\\.status_publisher:main'/d; /'console_scripts': \[ *$/a\            'status_publisher = robot_python_demo.status_publisher:main'," src/robot_python_demo/setup.py
+```python
+    entry_points={
+        'console_scripts': [
+        'status_publisher = robot_python_demo.status_publisher:main',
+        ],
+    },
 ```
+
+回到终端 A 检查入口。
 
 ```bash
 grep -A4 console_scripts src/robot_python_demo/setup.py
 ```
 
-应看到下列映射。若自定义过 setup.py，未出现这行时，请把它放入 console_scripts 列表再构建。
-
-```text
-    'status_publisher = robot_python_demo.status_publisher:main',
-```
+确认出现 `status_publisher` 入口后，在终端 A 构建。
 
 ```bash
 colcon build --packages-select robot_python_demo
