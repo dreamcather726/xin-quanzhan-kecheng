@@ -2,7 +2,7 @@
 
 ## 一、实验完成效果
 
-完成本实验后，你能在同一个 `~/robot_ws` 中创建、构建并验证 Python 和 C++ 两个功能包。打开新终端后，ROS 2 能找到它们的安装位置。3-3 将直接在这两个包中编写节点。
+完成本实验后，你能在同一个 `~/robot_ws` 中创建并构建 Python 和 C++ 两个功能包。构建摘要显示 `2 packages finished` 即完成本次实验。3-3 将直接在这两个包中编写节点。
 
 ```text
 robot_ws/
@@ -369,7 +369,7 @@ robot_cpp_demo       src/robot_cpp_demo       (ros.ament_cmake)
 robot_python_demo    src/robot_python_demo    (ros.ament_python)
 ```
 
-此时只能确认 colcon 找到了源码。下一步完成构建和安装后，再用 ROS 2 查询安装位置。
+此时只能确认 colcon 找到了源码。下一步构建这两个包，检查构建摘要。
 
 ### 步骤 13　构建两个功能包
 
@@ -394,39 +394,7 @@ Summary: 2 packages finished [0.95s]
 
 `--packages-select` 限定本次构建的包。省略它的 `colcon build` 会构建工作空间中发现的全部包，本次无需重复执行。
 
-### 步骤 14　检查生成的目录
-
-```bash
-ls
-```
-
-```bash
-ls build
-```
-
-```bash
-ls build/robot_cpp_demo
-```
-
-```bash
-ls install
-```
-
-```bash
-ls install/robot_python_demo
-```
-
-```bash
-ls install/robot_cpp_demo
-```
-
-```bash
-ls log
-```
-
-```bash
-ls log/latest_build
-```
+**构建后的工作空间**
 
 | 目录 | 来源 | 用途 |
 | --- | --- | --- |
@@ -435,111 +403,4 @@ ls log/latest_build
 | install | 自动生成 | 保存安装结果和环境脚本 |
 | log | 自动生成 | 保存构建日志 |
 
-在 `install` 中找到两个包的目录和 `setup.bash`。保留终端 A，稍后还要用它做局部构建。
-
-### 步骤 15　在新终端 B 加载工作空间
-
-打开同一个 Ubuntu 22.04 环境的新终端 B，先加载 Humble，再查询 Python 包。
-
-```bash
-source /opt/ros/humble/setup.bash
-```
-
-```bash
-ros2 pkg prefix robot_python_demo
-```
-
-如果工作空间尚未加载，通常会提示找不到包。若已显示路径，记录该路径并检查启动脚本是否自动加载了工作空间。两种情况下都继续执行下面的命令。
-
-```bash
-source ~/robot_ws/install/setup.bash
-```
-
-```bash
-ros2 pkg prefix robot_python_demo
-```
-
-```bash
-ros2 pkg prefix robot_cpp_demo
-```
-
-```text
-/home/ttt/robot_ws/install/robot_python_demo
-/home/ttt/robot_ws/install/robot_cpp_demo
-```
-
-Humble 提供基础环境（Underlay），自己的工作空间作为叠加环境（Overlay）。核对两条路径都指向当前用户的 `robot_ws/install`。
-
-### 步骤 16　验证功能包和程序入口
-
-在终端 B 查看可发现的包，再筛选本次创建的两个包。
-
-```bash
-ros2 pkg list
-```
-
-```bash
-ros2 pkg list | grep robot
-```
-
-```text
-dummy_robot_bringup
-robot_cpp_demo
-robot_python_demo
-robot_state_publisher
-```
-
-### 步骤 17　在终端 A 单独重建 C++ 包
-
-切回终端 A，保持构建终端和运行终端分开。
-
-```bash
-cd ~/robot_ws
-```
-
-```bash
-colcon build --packages-select robot_cpp_demo
-```
-
-```text
-Starting >>> robot_cpp_demo
-Finished <<< robot_cpp_demo [0.04s]
-
-Summary: 1 package finished [0.16s]
-```
-
-观察本次只出现 C++ 包。Python 包上一次的安装结果仍保留，在最后验收时再次确认。
-
-## 二、实验结果验收
-
-回到终端 B，加载更新后的工作空间。
-
-```bash
-source ~/robot_ws/install/setup.bash
-```
-
-```bash
-cd ~/robot_ws
-```
-
-```bash
-colcon list --base-paths src
-```
-
-```bash
-ros2 pkg prefix robot_python_demo
-```
-
-```bash
-ros2 pkg prefix robot_cpp_demo
-```
-
-```bash
-ls -d src build install log
-```
-
-- [ ] 两个源码包的构建类型分别为 `ament_python` 和 `ament_cmake`。
-- [ ] 第一次构建成功 2 个包，局部构建成功 1 个包。
-- [ ] 局部构建后仍能查询到两个包，安装路径都位于本工作空间。
-- [ ] 能找到四个工作空间目录和最近一次 C++ 构建日志。
-- [ ] 能指出 Python 节点入口和 C++ 可执行目标分别应在哪个文件配置。
+看到 `Summary: 2 packages finished` 即可结束实验。保留两个功能包，3-3 将在其中编写节点。

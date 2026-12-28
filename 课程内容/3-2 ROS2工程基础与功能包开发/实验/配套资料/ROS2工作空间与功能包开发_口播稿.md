@@ -1,23 +1,14 @@
 # 3-2 实验口播稿｜ROS 2 工作空间与功能包开发
 
-> **教师使用说明**　正文可以直接照读。引用框是给老师的操作提示，代码框中的命令逐条执行。与[实验手册](../ROS2工作空间与功能包开发.md)的 17 个步骤对应。按 Ubuntu 22.04、ROS 2 Humble 和 Bash 演示。建议给跟做和提问留出时间，整节实验约 40～45 分钟。
+> **教师使用说明**　正文可以直接照读。引用框是给老师的操作提示，代码框中的命令逐条执行。与[实验手册](../ROS2工作空间与功能包开发.md)的 13 个步骤对应。按 Ubuntu 22.04、ROS 2 Humble 和 Bash 演示。
 >
-> **录制前**　终端 A 用来建包和构建，终端 B 用来验证。先确认装有 colcon、CMake、g++ 和 Humble。若已有同名包，跳过对应的创建命令，用已有文件讲解。下面的空入口、默认版本和许可证提示以新建包为例。
+> **录制前**　全程使用同一个终端。先确认装有 colcon、CMake、g++ 和 Humble。若已有同名包，跳过对应的创建命令，用已有文件讲解。下面的空入口、默认版本和许可证提示以新建包为例。
 
-## 开场｜先让大家看实验结果
+## 开场｜先看构建结果
 
-> **画面**　打开实验手册开头的目录树，指向两个包，再指向两条 install 路径。此处展示预期结果，不要求学生提前构建。
+> **画面**　展示手册中的目录树和构建摘要，指向两个包名和 `2 packages finished`。
 
-大家看，今天这节实验做完以后，我在一个新终端里问 ROS 2，能不能找到我们自己创建的 Python 包和 C++ 包？它应该能给我这两条路径。
-
-```text
-/home/ttt/robot_ws/install/robot_python_demo
-/home/ttt/robot_ws/install/robot_cpp_demo
-```
-
-大家先记住路径中间的一个词，叫 install。待会儿我们明明是在 src 里面创建功能包，为什么最后找到的却是 install 里面的目录？今天咱们就顺着这个问题，亲手走一遍。
-
-还有一个问题。我们创建的是两个空包，一行机器人代码都没写，怎么判断实验成功了？咱们最后会分别查两件事，第一，ROS 2 能不能找到包。第二，包里面有没有可以启动的程序。大家先猜一下，这两个问题的答案会一样吗？
+大家看，今天我们要在同一个 robot_ws 里创建两个包，一个用 Python，一个用 C++。两个包的配置文件不一样，为什么一条命令就能把它们都构建出来？我们一边建包，一边找答案。
 
 ## 步骤 01　准备工作空间
 
@@ -31,7 +22,7 @@ source /opt/ros/humble/setup.bash
 echo "$ROS_DISTRO"
 ```
 
-看到 humble，说明这个终端已经选用了咱们上课用的 ROS 2 版本。刚才执行的 setup.bash 大家先记住，最后还会见到一个同名文件。
+看到 humble，说明这个终端已经选用了咱们上课用的 ROS 2 版本。
 
 ```bash
 mkdir -p ~/robot_ws/src
@@ -149,7 +140,7 @@ cat setup.py
 
 第二组更简单，右边是咱们刚读过的 package.xml，左边是 share 加上包名。也就是说，安装以后，包的描述文件还会有一份放在 share/robot_python_demo 里面。
 
-这两件事先记下来，等构建完我带大家去核对。一个文件告诉工具这里有这个包，另一个文件让工具能读到这个包的详细信息。
+一个文件告诉工具这里有这个包，另一个文件让工具能读到这个包的详细信息。
 
 往下看 install_requires，里面有 setuptools。这里是 Python 安装工具读的依赖。刚才的 rclpy 声明在 ROS 的 package.xml 里，两处使用的依赖管理方式不同。不要把所有 ROS 包名直接抄到 install_requires 里面。
 
@@ -336,7 +327,7 @@ colcon list --base-paths src
 
 现在一定要看路径，最后一层是 robot_ws。接下来从这里开始构建，生成的目录就会和 src 并排。
 
-看这三列，左边是包名，中间是源码路径，右边是识别出来的构建类型。到这一步只能说明 colcon 找到了这两份源码。还记得开头展示的 install 路径吗？现在我们来生成它。
+看这三列，左边是包名，中间是源码路径，右边是识别出来的构建类型。到这一步只能说明 colcon 找到了这两份源码。接下来看看这两个包能不能一起构建成功。
 
 ## 步骤 13　一次构建两个包
 
@@ -348,172 +339,6 @@ colcon build --packages-select robot_python_demo robot_cpp_demo
 
 同一条命令为什么能处理两种语言？colcon 负责组织多个包的构建，根据识别到的类型使用相应的构建方式。咱们刚才读的 Python 安装配置和 CMake 配置，现在各自起作用了。
 
-> **若失败**　暂停演示，先看第一个失败包的错误信息。不要在构建失败时继续演示安装查询。
+> **若失败**　暂停演示，先看第一个失败包的错误信息。修正后再构建。
 
-## 步骤 14　亲眼核对 setup.py 里的两组路径
-
-```bash
-ls
-```
-
-```bash
-ls build/robot_cpp_demo
-```
-
-```bash
-ls install
-```
-
-```bash
-ls log/latest_build
-```
-
-现在多出来三个目录。build 里面是构建过程用的文件，install 里面是安装结果，log 里面是这次操作的记录。以后要修改代码，回到 src 里改。直接修改 install 中的副本，下次构建可能就被覆盖了。
-
-还记得那个零字节的文件吗？刚才咱们说要核对两个位置。下面按默认的分包安装布局来看。
-
-```bash
-ls -l install/robot_python_demo/share/ament_index/resource_index/packages/robot_python_demo
-```
-
-```bash
-ls -l install/robot_python_demo/share/robot_python_demo/package.xml
-```
-
-第一条找到了包索引标记，第二条找到了描述文件。请大家把这两条路径跟 setup.py 的 data_files 对照一下。现在回头再读那两组括号，是不是知道每一组装了什么？
-
-## 步骤 15　新终端为什么可能找不到包
-
-> **终端 B**　保留 A。新开同一 Ubuntu 环境的终端 B，先只加载 Humble。不要提前加载自己的工作空间。
-
-```bash
-source /opt/ros/humble/setup.bash
-```
-
-```bash
-ros2 pkg prefix robot_python_demo
-```
-
-> **按实际结果选一句**
-> **查不到时**　大家看，刚才两个包都构建成功了，这个终端却找不到。我们先别重新构建，看看当前终端知道哪些安装路径。
-> **查得到时**　大家看一下它返回的路径。有些同学的终端启动时就加载过工作空间，也可能找到其他位置的同名包。咱们先记下路径，待会儿对照。
-
-```bash
-printenv AMENT_PREFIX_PATH | tr ':' '\n'
-```
-
-这个变量里面可以有好几个安装前缀。我用 tr 把冒号换成换行，让每个路径占一行。大家先看有没有咱们自己的 robot_ws。
-
-```bash
-source ~/robot_ws/install/setup.bash
-```
-
-```bash
-printenv AMENT_PREFIX_PATH | tr ':' '\n'
-```
-
-```bash
-ros2 pkg prefix robot_python_demo
-```
-
-```bash
-ros2 pkg prefix robot_cpp_demo
-```
-
-现在再看两次查询。我的两个路径都在 /home/ttt/robot_ws/install 下面。开头那个问题终于可以回答了。咱们在 src 里写代码，构建时把包安装到 install 里，当前终端加载环境以后，ROS 2 就能通过安装前缀下的索引定位这个包。所以 prefix 返回的是安装位置。
-
-大家经常问，两个 setup.bash 文件同名，我到底在加载什么？
-
-第一个在 /opt/ros/humble 下面，它提供课程使用的 ROS 2 基础环境。第二个在我们自己工作空间的 install 下面，是构建生成的环境脚本。这个工作空间叠加在已有环境上。大家以后看到 Underlay，想到下面那层基础环境。看到 Overlay，想到我们加上去的工作空间。
-
-还有一个词叫 source。它让 Bash 在当前终端的 shell 里执行脚本，所以脚本设置的环境变量能留在这里。新开一个独立终端，并不一定继承刚才手动加载的内容。这就是为什么有时换个窗口就得再加载。
-
-> **画面**　列出脚本名称即可，不必逐行朗读自动生成的脚本。
-
-```bash
-ls ~/robot_ws/install/*setup.bash
-```
-
-最后比较一下 local_setup.bash。它负责加载当前这一层。setup.bash 还会先加载构建时记录的上游环境，再加载当前这一层。所以上游环境已经正确加载时，也可以使用 local_setup.bash。咱们课堂上显式写出 Humble 和工作空间两步，大家看得清楚每一层来自哪里。
-
-## 步骤 16　找到了包，能启动节点了吗
-
-```bash
-ros2 pkg list | grep robot
-```
-
-筛选结果里可能还有系统自带的包，因为只要名字里含 robot 就会显示。请找出我们自己的 robot_python_demo 和 robot_cpp_demo。
-
-> **补充演示**　查询新建空包的可执行程序。已有节点的包可能列出程序名。
-
-```bash
-ros2 pkg executables robot_python_demo
-```
-
-```bash
-ros2 pkg executables robot_cpp_demo
-```
-
-如果刚才建的是空包，大家会发现光标直接回来了。回到开头那两个问题，ROS 2 找得到包吗？找得到。里面已经有我们能启动的程序了吗？还没有。
-
-你能从文件里找到证据吗？Python 这边的 console_scripts 还是空的，C++ 这边还没定义和安装可执行目标。现在就能解释这个结果了。
-
-## 步骤 17　单独重建 C++ 包
-
-> **切回终端 A**　让学生观察这一次 Starting 和 Summary 的变化。
-
-```bash
-cd ~/robot_ws
-```
-
-```bash
-colcon build --packages-select robot_cpp_demo
-```
-
-这次我只选了 robot_cpp_demo。看到 1 package finished，表示本轮只完成了一个包。那 Python 包是不是被删掉了？咱们不用猜，回终端 B 再查一次。
-
-## 结果验收与收尾
-
-> **切回终端 B**　把最后两条安装路径与开场画面对照。
-
-```bash
-source ~/robot_ws/install/setup.bash
-```
-
-```bash
-cd ~/robot_ws
-```
-
-```bash
-colcon list --base-paths src
-```
-
-```bash
-ros2 pkg prefix robot_python_demo
-```
-
-```bash
-ros2 pkg prefix robot_cpp_demo
-```
-
-```bash
-ls -d src build install log
-```
-
-两个包都还在，四个目录也都能看到。今天最后请大家跟我做一遍文件定位。我说开发中遇到的问题，大家说应该打开哪个文件。
-
-我要看这个包叫什么、依赖谁，打开 **package.xml**。
-
-我要看 Python 模块怎么安装、启动命令对应哪个函数，打开 **setup.py**。
-
-我知道 Python 启动命令叫什么了，想核对脚本安装到哪里，打开 **setup.cfg**。
-
-我要看 C++ 程序用哪些源文件、链接哪些依赖、装到哪里，打开 **CMakeLists.txt**。
-
-最后，包已经构建成功，我换了一个终端却找不到它，先核对当前终端加载了哪个 **setup.bash**。这个脚本通常由工具生成，我们使用它来加载环境。
-
-下节课咱们就用今天建好的两个包。Python 端每秒发一次电量，C++ 端接收电量并判断是否需要告警。到那时，我们再查一次可执行程序，看看今天空着的地方多出了什么。
-
----
-
-> **教师备课参考**　[ROS 2 Humble 功能包创建教程](https://docs.ros.org/en/humble/Tutorials/Beginner-Client-Libraries/Creating-Your-First-ROS2-Package.html) · [ament_cmake 使用说明](https://docs.ros.org/en/humble/How-To-Guides/Ament-CMake-Documentation.html) · [colcon 环境脚本与工作空间叠加](https://colcon.readthedocs.io/en/released/developer/environment.html)
+看到 `2 packages finished`，今天的实验就完成了。保留这两个包，下一节课我们用 Python 发布电量，用 C++ 监控低电量告警。
