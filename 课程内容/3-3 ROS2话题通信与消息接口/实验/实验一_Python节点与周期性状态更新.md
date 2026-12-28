@@ -23,7 +23,7 @@ status_publisher ── /robot_status ──┬── status_recorder  缓存
 
 1. 在 VS Code 按 Ctrl+Shift+P，执行 `Remote-SSH: Connect to Host...`，选择上课使用的 Ubuntu 22.04 主机。已经连接时，核对左下角的 `SSH: 主机名`。
 2. 选择“文件 → 打开文件夹”，打开远程账号家目录下已有的 `robot_ws`。例如账号为 ttt 时选择 `/home/ttt/robot_ws`。左侧应直接看到 `src`。
-3. 文件路径都从 `robot_ws` 开始。在左侧资源管理器展开对应目录，右键新建文件或打开已有文件。源码放在编辑器里，按 Ctrl+S 保存后再构建。
+3. 所有路径都以远程 `~/robot_ws` 为起点。用终端 A 的 `touch` 命令创建文件，已有文件会保留原内容。在 VS Code 按 Ctrl+P 输入相对路径打开文件，编辑后按 Ctrl+S 保存。
 4. 选择“终端 → 新建终端”打开远程 Bash，右键终端标签重命名为 A。后续按需点加号创建 B～E。所有 Bash 命令都在这个 SSH 窗口的远程终端执行。
 
 **操作范围**　后续会改写两个示例包中的同名节点文件、C++ 构建配置及接口包配置。仅在课程示例包中操作。如果已经写了自己的功能，先备份并对照合并。课堂 25 分钟按已备好代码骨架估算，首次从空包跟做需另留构建时间。
@@ -48,11 +48,17 @@ cd ~/robot_ws
 
 ## 操作步骤
 
-### 1.1 VS Code，编写第一个节点
+### 1.1 创建并编写第一个 Python 节点
 
 外层 `robot_python_demo` 是 ROS 2 功能包，内层同名目录是 Python 模块。下面将完整示例写到内层目录。
 
-**新建或打开** `src/robot_python_demo/robot_python_demo/status_publisher.py`。以下是完整示例，编辑后按 Ctrl+S 保存。
+在 **终端 A** 执行以下命令创建文件。
+
+```bash
+touch src/robot_python_demo/robot_python_demo/status_publisher.py
+```
+
+在 **VS Code** 中打开 `src/robot_python_demo/robot_python_demo/status_publisher.py`，写入以下内容，按 Ctrl+S 保存。
 
 ```python
 import rclpy
