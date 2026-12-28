@@ -48,7 +48,7 @@ cd ~/robot_ws
 
 ## 操作步骤
 
-### 1.1 创建并编写第一个 Python 节点
+### 1. 创建并编写第一个 Python 节点
 
 外层 `robot_python_demo` 是 ROS 2 功能包，内层同名目录是 Python 模块。下面将完整示例写到内层目录。
 
@@ -94,7 +94,7 @@ if __name__ == '__main__':
 
 `self.battery_percent` 让电量在两次回调之间保留下来。传入 `self.on_timer` 后，执行器在定时器就绪时调用它。下限设为零，避免模拟值变成负数。
 
-### 1.2 终端 A，注册入口并构建
+### 2. 终端 A，注册入口并构建
 
 打开 `src/robot_python_demo/setup.py`，在 `setup(...)` 中找到 `entry_points`。只修改这一项，保留其余配置和已有的其他入口。保存后应包含以下内容。
 
@@ -120,7 +120,7 @@ colcon build --packages-select robot_python_demo
 
 确认摘要为 `1 package finished`。构建失败时先看第一个报错，暂不启动节点。
 
-### 1.3 新终端 B，启动发布节点
+### 3. 新终端 B，启动发布节点
 
 ```bash
 source ~/robot_ws/install/setup.bash
@@ -138,7 +138,7 @@ battery=20%
 battery=19%
 ```
 
-### 1.4 新终端 E，确认节点在线
+### 4. 新终端 E，确认节点在线
 
 ```bash
 source ~/robot_ws/install/setup.bash
