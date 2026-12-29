@@ -2,20 +2,31 @@
 <package format="3">
   <name>robot_description</name>
   <version>0.1.0</version>
-  <description>ROS 2 Humble classroom robot for wheel joints, TF and laser measurements.</description>
+  <description>ROS 2 Humble 双轮小车建模与激光测距</description>
   <maintainer email="ttt@example.com">ttt</maintainer>
   <license>TODO: License declaration</license>
+
+  <!-- 构建功能包 -->
   <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <!-- 找到模型并启动节点 -->
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
   <exec_depend>xacro</exec_depend>
+
+  <!-- 发布关节角度和 TF，在 RViz2 中显示小车 -->
   <exec_depend>joint_state_publisher</exec_depend>
   <exec_depend>joint_state_publisher_gui</exec_depend>
   <exec_depend>robot_state_publisher</exec_depend>
   <exec_depend>rviz2</exec_depend>
   <exec_depend>tf2_ros</exec_depend>
+
+  <!-- 启动 Gazebo 和激光雷达插件 -->
   <exec_depend>gazebo_ros</exec_depend>
   <exec_depend>gazebo_plugins</exec_depend>
-  <export><build_type>ament_cmake</build_type></export>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
 </package>

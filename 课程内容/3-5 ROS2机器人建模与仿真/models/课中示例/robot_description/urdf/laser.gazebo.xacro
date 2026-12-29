@@ -1,22 +1,40 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
-  <!-- 固定车身进行可重复的测距实验。181 个方向中下标 90 对应正前方。 -->
-  <gazebo><static>true</static></gazebo>
+  <!-- 测距时固定小车，保证只有雷达安装位置发生变化。 -->
+  <gazebo>
+    <static>true</static>
+  </gazebo>
   <gazebo reference="base_link"><material>Gazebo/Blue</material></gazebo>
+  <gazebo reference="left_wheel_link"><material>Gazebo/Black</material></gazebo>
+  <gazebo reference="right_wheel_link"><material>Gazebo/Black</material></gazebo>
+
   <gazebo reference="laser_frame">
     <material>Gazebo/Orange</material>
     <sensor name="demo_laser" type="ray">
       <always_on>true</always_on>
       <update_rate>10</update_rate>
+
+      <!-- 从右到左扫描 180°，包含两端共 181 个点。 -->
       <ray>
-        <scan><horizontal>
-          <samples>181</samples><resolution>1</resolution>
-          <min_angle>-${pi/2}</min_angle><max_angle>${pi/2}</max_angle>
-        </horizontal></scan>
-        <range><min>0.05</min><max>5.0</max><resolution>0.001</resolution></range>
+        <scan>
+          <horizontal>
+            <samples>181</samples>
+            <min_angle>${-pi/2}</min_angle>
+            <max_angle>${pi/2}</max_angle>
+          </horizontal>
+        </scan>
+        <range>
+          <min>0.05</min>
+          <max>5.0</max>
+          <resolution>0.001</resolution>
+        </range>
       </ray>
+
+      <!-- 把测量结果作为 ROS 2 消息发布到 /scan。 -->
       <plugin name="demo_scan" filename="libgazebo_ros_ray_sensor.so">
-        <ros><remapping>~/out:=/scan</remapping></ros>
+        <ros>
+          <remapping>~/out:=/scan</remapping>
+        </ros>
         <output_type>sensor_msgs/LaserScan</output_type>
         <frame_name>laser_frame</frame_name>
       </plugin>
