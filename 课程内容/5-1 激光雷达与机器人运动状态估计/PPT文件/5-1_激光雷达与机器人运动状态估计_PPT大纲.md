@@ -46,15 +46,10 @@
 | P25 | 多传感器融合与机器人状态估计 | 介绍传感器融合的定义、作用及基本思想，对比轮式里程计、IMU、激光雷达各自的优势和局限。使用预测与观测修正的思路介绍卡尔曼滤波及 EKF 的基本概念，认识 `robot_localization` 在 ROS 2 中的作用。 |
 | P26 | ROS 2 运动状态接口与 SLAM 建图输入 | 介绍 `nav_msgs/msg/Odometry` 消息中的 Pose、Twist、坐标系及协方差。区分 `/odom` 话题与 `odom → base_link` 坐标变换，说明 `/scan`、里程计位姿、IMU 和雷达安装坐标关系在后续 SLAM 建图中的作用。 |
 
-## 第五章：激光雷达扫描验证实验
+## 第五章：激光雷达扫描实验
 
-本章只安排一个连续的激光雷达扫描实验。MPU6050 的硬件接入、校准和底盘运动验证安排到 3-6。
+本章只安排一个激光雷达扫描实验。MPU6050 的硬件接入、校准和底盘运动验证安排到 3-6。实验的具体设备准备、驱动启动和终端命令放在实验手册中。
 
 | 页码 | PPT 标题 | 核心知识点 |
 | --- | --- | --- |
-| P27 | 第五章：香橙派激光雷达扫描实验 | 章节起始页，建议用时 20 分钟。明确本章只完成一个 YDLIDAR X3 扫描实验，验证 `/scan` 话题和 RViz2 显示结果。 |
-| P28 | 实验资料、SDK 与 ROS 2 驱动准备 | 介绍使用 FileZilla 上传 `X3_ROS2_Humble.zip`，解压资料包，检查 ROS 2 Humble 环境，编译安装 YDLIDAR SDK 和 ROS 2 驱动。 |
-| P29 | 连接 X3 并启动雷达驱动 | 说明 USB 设备检查、`my_lidar.yaml` 参数文件、`LIDAR_TYPE=x3` 环境变量和 `ydlidar_x3_view_launch.py` 启动关系。 |
-| P30 | VNC 远程桌面与 RViz2 显示 | 介绍 TigerVNC 启动、Windows SSH 端口转发、VNC Viewer 连接和 RViz2 软件渲染显示。 |
-| P31 | `/scan` 话题与 LaserScan 数据验证 | 使用 `ros2 topic echo /scan --once` 检查 `ranges`、`angle_min`、`angle_max` 等字段，并核对 RViz2 的 Fixed Frame 和 LaserScan Topic。 |
-| P32 | 激光雷达扫描实验总结与 5-2 衔接 | 总结资料传输、驱动编译、远程显示和 `/scan` 验证，说明 5-2 将使用这些数据讲解 SLAM 原理和建图流程。 |
+| P27 | 实验：激光雷达扫描与环境观测 | 使用二维激光雷达和 RViz2 查看环境扫描结果，验证 `/scan` 话题及 `LaserScan` 消息字段。观察障碍物位置变化，读取指定方向的测距数据，并将距离和角度转换为二维坐标。 |
