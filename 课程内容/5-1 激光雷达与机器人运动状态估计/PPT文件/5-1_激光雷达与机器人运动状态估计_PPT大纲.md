@@ -52,9 +52,9 @@
 
 | 页码 | PPT 标题 | 核心知识点 |
 | --- | --- | --- |
-| P27 | 第五章：激光雷达扫描验证实验 | 章节起始页，建议用时 20 分钟。明确本章只完成一个激光雷达扫描实验，验证 `/scan` 话题和 RViz2 显示结果。 |
-| P28 | 激光雷达实验准备与数据检查 | 启动机器人模型和激光雷达节点，检查 `/scan` 话题、消息类型、发布频率、时间戳、测量范围和 `laser_frame` 坐标系。 |
-| P29 | 实验一：激光雷达扫描与环境观测 | 保持机器人静止，在前方放置墙面、纸箱或立柱，通过 RViz2 查看扫描轮廓。移动障碍物，观察扫描点随环境变化的情况。 |
-| P30 | LaserScan 数据读取与方向判断 | 根据 `angle_min`、`angle_increment` 和数组下标判断光束方向，读取正前方、左前方和右前方的测距值。 |
-| P31 | 扫描距离与二维坐标验证 | 使用距离和方向角计算障碍物的二维坐标，将计算结果与实际测量结果进行比较，分析无效值、遮挡和安装偏差。 |
-| P32 | 激光雷达实验总结与 5-2 衔接 | 总结 `/scan`、LaserScan 字段、坐标系和时间戳，说明 5-2 将使用这些数据讲解 SLAM 原理和建图流程。 |
+| P27 | 第五章：香橙派激光雷达扫描实验 | 章节起始页，建议用时 20 分钟。明确本章只完成一个 YDLIDAR X3 扫描实验，验证 `/scan` 话题和 RViz2 显示结果。 |
+| P28 | 实验资料、SDK 与 ROS 2 驱动准备 | 介绍使用 FileZilla 上传 `X3_ROS2_Humble.zip`，解压资料包，检查 ROS 2 Humble 环境，编译安装 YDLIDAR SDK 和 ROS 2 驱动。 |
+| P29 | 连接 X3 并启动雷达驱动 | 说明 USB 设备检查、`my_lidar.yaml` 参数文件、`LIDAR_TYPE=x3` 环境变量和 `ydlidar_x3_view_launch.py` 启动关系。 |
+| P30 | VNC 远程桌面与 RViz2 显示 | 介绍 TigerVNC 启动、Windows SSH 端口转发、VNC Viewer 连接和 RViz2 软件渲染显示。 |
+| P31 | `/scan` 话题与 LaserScan 数据验证 | 使用 `ros2 topic echo /scan --once` 检查 `ranges`、`angle_min`、`angle_max` 等字段，并核对 RViz2 的 Fixed Frame 和 LaserScan Topic。 |
+| P32 | 激光雷达扫描实验总结与 5-2 衔接 | 总结资料传输、驱动编译、远程显示和 `/scan` 验证，说明 5-2 将使用这些数据讲解 SLAM 原理和建图流程。 |
