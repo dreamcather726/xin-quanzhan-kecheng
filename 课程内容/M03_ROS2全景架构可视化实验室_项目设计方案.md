@@ -559,7 +559,7 @@ HTML 程序按以下版本交付，原定双机教学场景作为全景图的基
 
 ## 九、课程与技术依据
 
-- [RoboNexus 课程总纲](./RoboNexus具身智能全栈工程实战课程.md) 与 [第十六课 PPT 大纲](./3-8%20ROS2系统架构与综合工程开发/PPT文件/M03-16_ROS2系统架构与综合工程开发_PPT大纲.md)
+- [RoboNexus 课程总纲](./RoboNexus具身智能全栈工程实战课程.md) 与 [3-8 PPT 大纲](./3-8%20ROS2系统架构与综合工程开发/PPT文件/3-8_ROS2系统架构与综合工程开发_PPT大纲.md)
 - [ROS 2 Jazzy 执行器与回调组](https://github.com/ros2/ros2_documentation/blob/jazzy/source/Concepts/Intermediate/About-Executors.rst)
 - [ROS 2 Jazzy 组件化部署](https://github.com/ros2/ros2_documentation/blob/jazzy/source/Concepts/Intermediate/About-Composition.rst)
 - [ROS 2 受管节点生命周期设计](https://design.ros2.org/articles/node_lifecycle.html)

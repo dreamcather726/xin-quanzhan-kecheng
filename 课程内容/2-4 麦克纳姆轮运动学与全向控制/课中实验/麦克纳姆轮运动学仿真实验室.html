@@ -380,7 +380,7 @@ function animate(t){
 function benchmarks(){
  bench=cases.slice(0,5).map(([name],j)=>{let a=calculate(parameters(j));a.q=parameters(j);a.s=a.variants[1];a.b=a.body[1];return record(a,path(a.b).at(-1),1000,name)})
 }
-function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='M02-07_'+name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+function download(blob,name){let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='2-4_'+name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 function exportCsv(data){
  let out=['case,source,t_ms,r_m,L_m,W_m,S_m_s,vx,vy,omega,raw_FL,raw_FR,raw_RL,raw_RR,scale,scaled_FL,scaled_FR,scaled_RL,scaled_RR,actual_FL,actual_FR,actual_RL,actual_RR,rpm_FL,rpm_FR,rpm_RL,rpm_RR,est_vx,est_vy,est_w,X_m,Y_m,theta_rad'];
  data.forEach(({label,a,end,ms})=>{let q=a.q;out.push([label,'理想仿真',ms,q.r,q.L,q.W,q.S,q.vx,q.vy,q.w,...a.variants[0],a.scale,...a.variants[1],...a.s,...a.s.map(x=>x*60/(tau*q.r)),...a.b,...end].join(','))});
