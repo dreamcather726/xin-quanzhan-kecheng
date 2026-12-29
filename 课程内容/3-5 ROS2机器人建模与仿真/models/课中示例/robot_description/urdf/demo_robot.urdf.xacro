@@ -1,0 +1,151 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="classroom_robot">
+  <!-- 单位为米和弧度。车头朝 +X，左侧为 +Y，底盘中心离地 0.07 m。 -->
+  <xacro:arg name="laser_x" default="0.0"/>
+  <xacro:arg name="sim" default="false"/>
+  <xacro:property name="radius" value="0.05"/>
+  <xacro:property name="width" value="0.03"/>
+
+  <material name="navy"><color rgba="0.06 0.30 0.55 1"/></material>
+  <material name="teal"><color rgba="0.04 0.84 0.89 1"/></material>
+  <material name="orange"><color rgba="1.0 0.43 0.06 1"/></material>
+  <material name="white"><color rgba="0.94 0.96 1 1"/></material>
+  <material name="rubber"><color rgba="0.18 0.21 0.28 1"/></material>
+
+  <!-- 1. 底盘。前端的两块白色标记指示车头。 -->
+  <link name="base_footprint"/>
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/><child link="base_link"/>
+    <origin xyz="0 0 0.070"/>
+  </joint>
+  <link name="base_link">
+    <visual>
+      <geometry><box size="0.30 0.20 0.08"/></geometry>
+      <material name="navy"/>
+    </visual>
+    <collision><geometry><box size="0.30 0.20 0.08"/></geometry></collision>
+    <inertial>
+      <mass value="1.2"/>
+      <inertia ixx="0.00464" iyy="0.00964" izz="0.013" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </link>
+
+  <!-- 外观标记使用固定连接，随底盘或车轮一起运动。 -->
+  <xacro:macro name="decoration" params="name parent *shape">
+    <joint name="${name}_joint" type="fixed">
+      <parent link="${parent}"/><child link="${name}"/>
+    </joint>
+    <link name="${name}">
+      <xacro:insert_block name="shape"/>
+    </link>
+  </xacro:macro>
+  <xacro:unless value="$(arg sim)">
+    <xacro:decoration name="deck" parent="base_link">
+      <visual>
+        <origin xyz="0 0 0.040"/>
+        <geometry><box size="0.304 0.204 0.008"/></geometry>
+        <material name="teal"/>
+      </visual>
+    </xacro:decoration>
+    <xacro:macro name="headlight" params="side y">
+      <xacro:decoration name="${side}_light" parent="base_link">
+        <visual>
+          <origin xyz="0.151 ${y} 0.008"/>
+          <geometry><box size="0.004 0.04 0.015"/></geometry>
+          <material name="white"/>
+        </visual>
+      </xacro:decoration>
+    </xacro:macro>
+    <xacro:headlight side="left" y="0.065"/>
+    <xacro:headlight side="right" y="-0.065"/>
+  </xacro:unless>
+
+  <!-- 2. 左右轮共用一个宏。轮毂上的刻度随关节旋转。 -->
+  <xacro:macro name="wheel" params="side sign">
+    <link name="${side}_wheel_link">
+      <visual>
+        <origin rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${radius}" length="${width}"/></geometry>
+        <material name="rubber"/>
+      </visual>
+      <collision>
+        <origin rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${radius}" length="${width}"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="0.1"/>
+        <inertia ixx="${0.1*(3*radius**2+width**2)/12}" iyy="${0.05*radius**2}"
+                 izz="${0.1*(3*radius**2+width**2)/12}" ixy="0" ixz="0" iyz="0"/>
+      </inertial>
+    </link>
+    <joint name="${side}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${side}_wheel_link"/>
+      <origin xyz="0.060 ${sign*(0.104+width/2)} ${radius-0.070}"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+    <xacro:unless value="$(arg sim)">
+      <xacro:decoration name="${side}_hub" parent="${side}_wheel_link">
+        <visual>
+          <origin xyz="0 ${sign*width/2} 0" rpy="${pi/2} 0 0"/>
+          <geometry><cylinder radius="${0.66*radius}" length="0.004"/></geometry>
+          <material name="orange"/>
+        </visual>
+      </xacro:decoration>
+      <xacro:decoration name="${side}_tick" parent="${side}_wheel_link">
+        <visual>
+          <origin xyz="0 ${sign*(width/2+0.003)} ${0.31*radius}"/>
+          <geometry><box size="0.009 0.003 ${0.60*radius}"/></geometry>
+          <material name="white"/>
+        </visual>
+      </xacro:decoration>
+    </xacro:unless>
+    <gazebo reference="${side}_wheel_link"><material>Gazebo/Black</material></gazebo>
+  </xacro:macro>
+  <xacro:wheel side="left" sign="1"/>
+  <xacro:wheel side="right" sign="-1"/>
+
+  <!-- 3. 后部支撑轮简化为球体。 -->
+  <link name="caster_link">
+    <visual><geometry><sphere radius="0.022"/></geometry><material name="rubber"/></visual>
+    <collision><geometry><sphere radius="0.022"/></geometry></collision>
+    <inertial>
+      <mass value="0.04"/>
+      <inertia ixx="0.000007744" iyy="0.000007744" izz="0.000007744" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </link>
+  <joint name="caster_joint" type="fixed">
+    <parent link="base_link"/><child link="caster_link"/>
+    <origin xyz="-0.115 0 -0.048"/>
+  </joint>
+
+  <!-- 4. 只改变 laser_x 即可同时移动外观、测量原点和 TF。 -->
+  <link name="laser_frame">
+    <visual>
+      <geometry><cylinder radius="0.035" length="0.050"/></geometry>
+      <material name="orange"/>
+    </visual>
+    <collision><geometry><cylinder radius="0.035" length="0.050"/></geometry></collision>
+    <inertial>
+      <mass value="0.08"/>
+      <inertia ixx="0.000041167" iyy="0.000041167" izz="0.000049" ixy="0" ixz="0" iyz="0"/>
+    </inertial>
+  </link>
+  <joint name="laser_joint" type="fixed">
+    <parent link="base_link"/><child link="laser_frame"/>
+    <origin xyz="$(arg laser_x) 0 0.065"/>
+  </joint>
+
+  <xacro:unless value="$(arg sim)">
+    <xacro:decoration name="laser_band" parent="laser_frame">
+      <visual>
+        <geometry><cylinder radius="0.0355" length="0.015"/></geometry>
+        <material name="rubber"/>
+      </visual>
+    </xacro:decoration>
+  </xacro:unless>
+
+  <xacro:if value="$(arg sim)">
+    <xacro:include filename="laser.gazebo.xacro"/>
+  </xacro:if>
+</robot>
